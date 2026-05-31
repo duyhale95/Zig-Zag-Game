@@ -4,6 +4,7 @@ import GameCanvas from './components/GameCanvas';
 import HUD from './components/HUD';
 import LevelSelect from './components/LevelSelect';
 import Store from './components/Store';
+import WeatherOverlay from './components/WeatherOverlay';
 import { LEVELS } from './game/constants';
 import './App.css';
 
@@ -99,6 +100,9 @@ export default function App() {
 
       {/* Portal entry fade-to-black cinematic overlay */}
       <div className={`portal-fade-overlay ${enteringPortal ? 'fade-in' : ''}`} />
+
+      {/* Screen-space weather particles for active gameplay */}
+      <WeatherOverlay />
 
       {/* Heads-up display for live gameplay overlay */}
       <HUD />

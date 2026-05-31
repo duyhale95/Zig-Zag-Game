@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useGameState } from '../hooks/useGameState';
 import type { Skin, CosmeticItem } from '../game/types';
 
-type StoreTab = 'skins' | 'trails' | 'portals' | 'weathers' | 'colors';
+type StoreTab = 'skins' | 'portals' | 'weathers';
 
 export default function Store() {
   const setPhase = useGameState((state) => state.setPhase);
@@ -14,10 +14,6 @@ export default function Store() {
   const buySkin = useGameState((state) => state.buySkin);
   const equipSkin = useGameState((state) => state.equipSkin);
 
-  const trails = useGameState((state) => state.trails);
-  const buyTrail = useGameState((state) => state.buyTrail);
-  const equipTrail = useGameState((state) => state.equipTrail);
-
   const portals = useGameState((state) => state.portals);
   const buyPortal = useGameState((state) => state.buyPortal);
   const equipPortal = useGameState((state) => state.equipPortal);
@@ -26,28 +22,16 @@ export default function Store() {
   const buyWeather = useGameState((state) => state.buyWeather);
   const equipWeather = useGameState((state) => state.equipWeather);
 
-  // Premium colors
-  const premiumGlowColor = useGameState((state) => state.premiumGlowColor);
-  const setPremiumGlowColor = useGameState((state) => state.setPremiumGlowColor);
-  
-  const premiumShadowColor = useGameState((state) => state.premiumShadowColor);
-  const setPremiumShadowColor = useGameState((state) => state.setPremiumShadowColor);
-
-  const premiumTrailColor = useGameState((state) => state.premiumTrailColor);
-  const setPremiumTrailColor = useGameState((state) => state.setPremiumTrailColor);
-
   // Local tab switcher state
   const [activeTab, setActiveTab] = useState<StoreTab>('skins');
 
-  const handleAction = (item: Skin | CosmeticItem, type: 'skin' | 'trail' | 'portal' | 'weather') => {
+  const handleAction = (item: Skin | CosmeticItem, type: 'skin' | 'portal' | 'weather') => {
     if (item.unlocked) {
       if (type === 'skin') equipSkin(item.id);
-      else if (type === 'trail') equipTrail(item.id);
       else if (type === 'portal') equipPortal(item.id);
       else if (type === 'weather') equipWeather(item.id);
     } else {
       if (type === 'skin') buySkin(item.id);
-      else if (type === 'trail') buyTrail(item.id);
       else if (type === 'portal') buyPortal(item.id);
       else if (type === 'weather') buyWeather(item.id);
     }
@@ -127,40 +111,15 @@ export default function Store() {
   };
 
   const getCosmeticPreview = (id: string, tab: string) => {
-    let color1 = '#fff';
-    let color2 = '#000';
-
-    if (tab === 'trails') {
-      if (id === 'trail_fire') { color1 = '#ff3d00'; color2 = '#ffab00'; }
-      else if (id === 'trail_ice') { color1 = '#00e5ff'; color2 = '#006064'; }
-      else if (id === 'trail_crystal') { color1 = '#e040fb'; color2 = '#4a148c'; }
-      else if (id === 'trail_neon') { color1 = '#00e676'; color2 = '#004d40'; }
-      else if (id === 'trail_galaxy') { color1 = '#d500f9'; color2 = '#00e5ff'; }
-      else { color1 = '#94a3b8'; color2 = '#475569'; }
-
-      return (
-        <div style={{ display: 'flex', gap: '4px', marginBottom: '16px' }}>
-          {[3, 2, 1].map((idx) => (
-            <div key={idx} style={{
-              width: `${12 + idx * 4}px`,
-              height: `${12 + idx * 4}px`,
-              borderRadius: '50%',
-              background: `radial-gradient(circle, ${color1}, ${color2})`,
-              opacity: idx * 0.3,
-              boxShadow: `0 0 10px ${color1}`
-            }} />
-          ))}
-        </div>
-      );
-    }
-
     if (tab === 'portals') {
+      let color1 = '#311b92';
+      let color2 = '#d500f9';
+
       if (id === 'portal_ancient') { color1 = '#8d6e63'; color2 = '#ffe082'; }
       else if (id === 'portal_crystal') { color1 = '#4a148c'; color2 = '#00e5ff'; }
       else if (id === 'portal_ocean') { color1 = '#006064'; color2 = '#00e5ff'; }
       else if (id === 'portal_cyber') { color1 = '#1a1a1a'; color2 = '#d500f9'; }
       else if (id === 'portal_football') { color1 = '#2e7d32'; color2 = '#ffd700'; }
-      else { color1 = '#311b92'; color2 = '#d500f9'; }
 
       return (
         <div style={{
@@ -253,10 +212,8 @@ export default function Store() {
         }}>
           {([
             { id: 'skins', name: 'Ball Skins ✨' },
-            { id: 'trails', name: 'Trail Effects 🔥' },
             { id: 'portals', name: 'Portal Styles 🌀' },
-            { id: 'weathers', name: 'Weather Themes ❄️' },
-            { id: 'colors', name: 'Premium Colors 🎨' }
+            { id: 'weathers', name: 'Weather Themes ❄️' }
           ] satisfies Array<{ id: StoreTab; name: string }>).map((tab) => (
             <button
               key={tab.id}
@@ -351,57 +308,6 @@ export default function Store() {
                       );
                     })}
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Render Trails Tab */}
-        {activeTab === 'trails' && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: '16px' }}>
-            {trails.map((item) => {
-              const canBuy = coins >= item.price;
-              const buttonText = item.equipped ? 'Equipped' : item.unlocked ? 'Equip' : `${item.price} Coins`;
-              const buttonBgColor = item.equipped ? '#10b981' : item.unlocked ? '#6366f1' : canBuy ? '#f59e0b' : 'rgba(255,255,255,0.05)';
-              const buttonTextColor = item.equipped || item.unlocked || canBuy ? '#ffffff' : 'rgba(255,255,255,0.3)';
-
-              return (
-                <div
-                  key={item.id}
-                  style={{
-                    borderRadius: '16px',
-                    padding: '20px 14px 14px 14px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    boxSizing: 'border-box',
-                    background: darkMode ? 'rgba(15, 23, 42, 0.45)' : 'rgba(255,255,255,0.7)',
-                    border: item.equipped ? '1.5px solid #fbbf24' : '1px solid rgba(255,255,255,0.08)',
-                    boxShadow: item.equipped ? '0 0 16px rgba(251, 191, 36, 0.2)' : '0 4px 12px rgba(0,0,0,0.08)',
-                  }}
-                >
-                  {getCosmeticPreview(item.id, 'trails')}
-                  <h3 style={{ margin: '0 0 12px 0', fontSize: '13px', fontWeight: 600, color: darkMode ? '#f1f5f9' : '#0f172a' }}>
-                    {item.name}
-                  </h3>
-                  <button
-                    disabled={!item.unlocked && !canBuy}
-                    onClick={() => handleAction(item, 'trail')}
-                    style={{
-                      border: 'none',
-                      borderRadius: '10px',
-                      padding: '8px 0',
-                      width: '100%',
-                      fontSize: '12px',
-                      fontWeight: 750,
-                      backgroundColor: buttonBgColor,
-                      color: buttonTextColor,
-                      cursor: (item.unlocked || canBuy) ? 'pointer' : 'not-allowed',
-                    }}
-                  >
-                    {buttonText}
-                  </button>
                 </div>
               );
             })}
@@ -510,96 +416,6 @@ export default function Store() {
           </div>
         )}
 
-        {/* Render Premium Colors Tab */}
-        {activeTab === 'colors' && (
-          <div style={{
-            background: darkMode ? 'rgba(15, 23, 42, 0.45)' : 'rgba(255,255,255,0.7)',
-            padding: '28px',
-            borderRadius: '20px',
-            border: '1px solid rgba(255,255,255,0.08)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '24px'
-          }}>
-            <h2 style={{ fontSize: '16px', fontWeight: 700, color: darkMode ? '#ffffff' : '#0f172a', margin: 0 }}>
-              Premium Cosmetics Customizer
-            </h2>
-            
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px' }}>
-              
-              {/* Ball Glow Color Override */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <span style={{ fontSize: '13px', fontWeight: 600, opacity: 0.8, color: darkMode ? '#e2e8f0' : '#475569' }}>
-                  Ball Glow Color 💡
-                </span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <input
-                    type="color"
-                    value={premiumGlowColor}
-                    onChange={(e) => setPremiumGlowColor(e.target.value)}
-                    style={{
-                      border: 'none',
-                      width: '44px',
-                      height: '44px',
-                      borderRadius: '8px',
-                      cursor: 'pointer',
-                      background: 'none'
-                    }}
-                  />
-                  <span style={{ fontFamily: 'monospace', fontSize: '14px' }}>{premiumGlowColor.toUpperCase()}</span>
-                </div>
-              </div>
-
-              {/* Custom Trail Color Override */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <span style={{ fontSize: '13px', fontWeight: 600, opacity: 0.8, color: darkMode ? '#e2e8f0' : '#475569' }}>
-                  Custom Trail Color ⚡
-                </span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <input
-                    type="color"
-                    value={premiumTrailColor}
-                    onChange={(e) => setPremiumTrailColor(e.target.value)}
-                    style={{
-                      border: 'none',
-                      width: '44px',
-                      height: '44px',
-                      borderRadius: '8px',
-                      cursor: 'pointer',
-                      background: 'none'
-                    }}
-                  />
-                  <span style={{ fontFamily: 'monospace', fontSize: '14px' }}>{premiumTrailColor.toUpperCase()}</span>
-                </div>
-                <div style={{ fontSize: '11px', opacity: 0.5 }}>Applies to Equipped Neon Trail only</div>
-              </div>
-
-              {/* Shadow Bias Color Override */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <span style={{ fontSize: '13px', fontWeight: 600, opacity: 0.8, color: darkMode ? '#e2e8f0' : '#475569' }}>
-                  Dynamic Ambient Shadow Color 👤
-                </span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <input
-                    type="color"
-                    value={premiumShadowColor}
-                    onChange={(e) => setPremiumShadowColor(e.target.value)}
-                    style={{
-                      border: 'none',
-                      width: '44px',
-                      height: '44px',
-                      borderRadius: '8px',
-                      cursor: 'pointer',
-                      background: 'none'
-                    }}
-                  />
-                  <span style={{ fontFamily: 'monospace', fontSize: '14px' }}>{premiumShadowColor.toUpperCase()}</span>
-                </div>
-              </div>
-
-            </div>
-          </div>
-        )}
 
         <div style={{ display: 'flex', justifyContent: 'center', marginTop: '36px' }}>
           <button 

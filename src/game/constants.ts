@@ -53,15 +53,6 @@ export const INITIAL_SKINS: Skin[] = [
   { id: 'skin_stone', name: 'Granite Stone', category: 'texture', price: 150, value: 'stone', unlocked: false, equipped: false }
 ];
 
-// Expanded Customizer Cosmetics
-export const INITIAL_TRAILS: CosmeticItem[] = [
-  { id: 'trail_none', name: 'No Trail', price: 0, value: 'none', unlocked: true, equipped: true },
-  { id: 'trail_fire', name: 'Fire Trail 🔥', price: 250, value: 'fire', unlocked: false, equipped: false },
-  { id: 'trail_ice', name: 'Ice Trail ❄️', price: 250, value: 'ice', unlocked: false, equipped: false },
-  { id: 'trail_crystal', name: 'Crystal Trail ✨', price: 300, value: 'crystal', unlocked: false, equipped: false },
-  { id: 'trail_neon', name: 'Neon Trail ⚡', price: 300, value: 'neon', unlocked: false, equipped: false },
-  { id: 'trail_galaxy', name: 'Galaxy Trail 🌌', price: 400, value: 'galaxy', unlocked: false, equipped: false }
-];
 
 export const INITIAL_PORTALS: CosmeticItem[] = [
   { id: 'portal_default', name: 'Standard Portal', price: 0, value: 'default', unlocked: true, equipped: true },

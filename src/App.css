@@ -129,6 +129,165 @@
   animation: tap-pulse 1.8s infinite ease-in-out;
 }
 
+.weather-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.weather-particle {
+  position: absolute;
+  left: var(--weather-x);
+  top: -12vh;
+  width: calc(var(--weather-size) * 6px);
+  height: calc(var(--weather-size) * 6px);
+  opacity: var(--weather-opacity);
+  animation-duration: var(--weather-duration);
+  animation-delay: var(--weather-delay);
+  animation-iteration-count: infinite;
+  animation-timing-function: linear;
+  will-change: transform, opacity;
+}
+
+.weather-snow .weather-particle {
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.55);
+  animation-name: weather-fall-soft;
+}
+
+.weather-sand .weather-particle {
+  width: calc(var(--weather-size) * 9px);
+  height: calc(var(--weather-size) * 2px);
+  border-radius: 999px;
+  background: rgba(255, 190, 92, 0.85);
+  box-shadow: 0 0 10px rgba(255, 167, 38, 0.35);
+  animation-name: weather-sandstorm;
+}
+
+.weather-neon .weather-particle {
+  width: calc(var(--weather-size) * 3px);
+  height: calc(var(--weather-size) * 18px);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(0, 246, 255, 0), rgba(0, 246, 255, 0.9), rgba(255, 0, 127, 0.9));
+  box-shadow: 0 0 12px rgba(0, 246, 255, 0.6);
+  animation-name: weather-fall-fast;
+}
+
+.weather-fireflies .weather-particle,
+.weather-crystal .weather-particle {
+  border-radius: 50%;
+  background: #d4e157;
+  box-shadow: 0 0 14px rgba(212, 225, 87, 0.9), 0 0 28px rgba(0, 230, 118, 0.35);
+  animation-name: weather-float;
+}
+
+.weather-crystal .weather-particle {
+  background: #00e5ff;
+  box-shadow: 0 0 14px rgba(0, 229, 255, 0.9), 0 0 28px rgba(224, 64, 251, 0.45);
+}
+
+.weather-leaves .weather-particle,
+.weather-celebration .weather-particle {
+  width: calc(var(--weather-size) * 8px);
+  height: calc(var(--weather-size) * 5px);
+  border-radius: 70% 30% 70% 30%;
+  background: #d84315;
+  box-shadow: 0 0 8px rgba(216, 67, 21, 0.35);
+  animation-name: weather-fall-spin;
+}
+
+.weather-celebration .weather-particle {
+  border-radius: 2px;
+  background: #ffd700;
+  box-shadow: 0 0 8px rgba(255, 215, 0, 0.45);
+}
+
+.weather-mist .weather-particle,
+.weather-clouds .weather-particle,
+.weather-steam .weather-particle {
+  width: calc(var(--weather-size) * 22px);
+  height: calc(var(--weather-size) * 10px);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.32);
+  filter: blur(3px);
+  animation-name: weather-drift;
+}
+
+.weather-steam .weather-particle {
+  animation-name: weather-rise;
+}
+
+@keyframes weather-fall-soft {
+  from {
+    transform: translate3d(0, -10vh, 0);
+  }
+  to {
+    transform: translate3d(var(--weather-drift), 115vh, 0);
+  }
+}
+
+@keyframes weather-fall-fast {
+  from {
+    transform: translate3d(0, -18vh, 0);
+  }
+  to {
+    transform: translate3d(calc(var(--weather-drift) * 0.4), 120vh, 0);
+  }
+}
+
+@keyframes weather-sandstorm {
+  from {
+    transform: translate3d(15vw, -8vh, 0) rotate(-22deg);
+  }
+  to {
+    transform: translate3d(calc(var(--weather-drift) - 70vw), 112vh, 0) rotate(-22deg);
+  }
+}
+
+@keyframes weather-float {
+  0% {
+    transform: translate3d(0, 105vh, 0) scale(0.85);
+    opacity: 0;
+  }
+  20%, 80% {
+    opacity: var(--weather-opacity);
+  }
+  100% {
+    transform: translate3d(var(--weather-drift), -12vh, 0) scale(1.15);
+    opacity: 0;
+  }
+}
+
+@keyframes weather-fall-spin {
+  from {
+    transform: translate3d(0, -12vh, 0) rotate(0deg);
+  }
+  to {
+    transform: translate3d(var(--weather-drift), 115vh, 0) rotate(540deg);
+  }
+}
+
+@keyframes weather-drift {
+  from {
+    transform: translate3d(-18vw, 20vh, 0);
+  }
+  to {
+    transform: translate3d(calc(var(--weather-drift) + 118vw), 36vh, 0);
+  }
+}
+
+@keyframes weather-rise {
+  from {
+    transform: translate3d(0, 110vh, 0);
+  }
+  to {
+    transform: translate3d(var(--weather-drift), -18vh, 0);
+  }
+}
+
 /* Polished Win / Lose Screens */
 .game-over-panel {
   composes: glass-card;

@@ -7,6 +7,19 @@ import type { LevelTheme } from '../game/types';
 import { sphereRef } from '../game/refs';
 import { createSeededRandom } from '../game/random';
 
+type WeatherType =
+  | 'none'
+  | 'clouds'
+  | 'fireflies'
+  | 'crystal'
+  | 'steam'
+  | 'mist'
+  | 'neon'
+  | 'leaves'
+  | 'celebration'
+  | 'snow'
+  | 'sand';
+
 export default function WorldEnvironment() {
   const currentLevel = useGameState((state) => state.currentLevel);
   const gameMode = useGameState((state) => state.gameMode);
@@ -22,7 +35,7 @@ export default function WorldEnvironment() {
   }, [currentLevel, gameMode]);
 
   // Determine active weather type (override based on shop selection if equipped)
-  const weatherType = useMemo(() => {
+  const weatherType = useMemo<WeatherType>(() => {
     if (equippedWeatherId && equippedWeatherId !== 'weather_default') {
       switch (equippedWeatherId) {
         case 'weather_snow': return 'snow';
@@ -31,7 +44,7 @@ export default function WorldEnvironment() {
         case 'weather_fireflies': return 'fireflies';
         case 'weather_leaves': return 'leaves';
         case 'weather_mist': return 'mist';
-        default: return 'default';
+        default: return 'none';
       }
     }
     
@@ -107,9 +120,27 @@ export default function WorldEnvironment() {
     tex.wrapT = THREE.ClampToEdgeWrapping;
     return tex;
   }, [theme]);
+  // Procedural soft glowing circle texture for particles
+  const particleTexture = useMemo(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 16;
+    canvas.height = 16;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const grad = ctx.createRadialGradient(8, 8, 0, 8, 8, 8);
+      grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+      grad.addColorStop(0.3, 'rgba(255, 255, 255, 0.8)');
+      grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(8, 8, 8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    return new THREE.CanvasTexture(canvas);
+  }, []);
 
   // 3. Weather Particles System Setup
-  const PARTICLE_COUNT = 80;
+  const PARTICLE_COUNT = 700;
   
   // Setup coordinate buffers for weather particle system
   const [positions, velocities, colors] = useMemo(() => {
@@ -121,7 +152,7 @@ export default function WorldEnvironment() {
     const randRange = (min: number, max: number) => rand() * (max - min) + min;
 
     for (let i = 0; i < PARTICLE_COUNT; i++) {
-      // Spawn particles in a cylinder volume centered around the ball
+      // Spawn particles in a local cylinder; the whole system follows the ball.
       const radius = randRange(2.0, 18.0);
       const angle = rand() * Math.PI * 2;
       
@@ -140,42 +171,42 @@ export default function WorldEnvironment() {
           break;
         case 'fireflies':
           col.set(rand() > 0.5 ? '#d4e157' : '#aeeaa0'); // Glowing forest green/yellow
-          vel.set(randRange(-0.2, 0.2), randRange(0.2, 0.6), randRange(-0.2, 0.2)); // Drift up
+          vel.set(randRange(-0.5, 0.5), randRange(0.2, 0.8), randRange(-0.5, 0.5)); // Drift up
           break;
         case 'crystal':
           col.set(rand() > 0.5 ? '#e040fb' : '#00e5ff'); // Sparkly cyan/violet
-          vel.set(randRange(-0.1, 0.1), randRange(-0.1, 0.1), randRange(-0.1, 0.1));
+          vel.set(randRange(-0.3, 0.3), randRange(-0.3, 0.3), randRange(-0.3, 0.3));
           break;
         case 'steam':
           col.set('#e0e0e0');
-          vel.set(randRange(-0.1, 0.1), randRange(0.5, 1.2), randRange(-0.1, 0.1)); // Vapors float up
+          vel.set(randRange(-0.2, 0.2), randRange(1.0, 2.5), randRange(-0.2, 0.2)); // Vapors float up
           break;
         case 'mist':
           col.set('#f5f5f5');
-          vel.set(randRange(-1.0, -0.4), randRange(-0.1, 0.1), randRange(-0.8, -0.3)); // Drifting mist
+          vel.set(randRange(-2.0, -0.8), randRange(-0.1, 0.1), randRange(-1.6, -0.6)); // Drifting mist
           break;
         case 'neon':
           col.set(rand() > 0.5 ? '#ff007f' : '#00f6ff');
-          vel.set(randRange(-0.1, 0.1), randRange(-2.5, -1.2), randRange(-0.1, 0.1)); // Drizzle falling
+          vel.set(randRange(-0.2, 0.2), randRange(-10.0, -6.5), randRange(-0.2, 0.2)); // Drizzle falling very fast
           break;
         case 'leaves':
           col.set(rand() > 0.5 ? '#d84315' : '#8d6e63'); // Falling autumn leaves (orange/brown)
-          vel.set(randRange(-0.8, -0.2), randRange(-0.8, -0.4), randRange(-0.5, 0.1)); // Fall down and drift
+          vel.set(randRange(-1.5, -0.5), randRange(-3.0, -1.5), randRange(-1.0, 0.2)); // Fall down and drift
           break;
         case 'celebration': {
           // Confetti particles: red, blue, green, gold, magenta
           const palette = ['#ff3333', '#3333ff', '#00e676', '#ffd700', '#d500f9'];
           col.set(palette[Math.floor(rand() * palette.length)]);
-          vel.set(randRange(-0.4, 0.4), randRange(-1.2, -0.5), randRange(-0.4, 0.4)); // Float down slowly
+          vel.set(randRange(-0.8, 0.8), randRange(-3.5, -1.8), randRange(-0.8, 0.8)); // Float down slowly
           break;
         }
         case 'snow':
           col.set('#ffffff');
-          vel.set(randRange(-0.2, 0.2), randRange(-1.5, -0.6), randRange(-0.2, 0.2));
+          vel.set(randRange(-0.5, 0.5), randRange(-5.0, -2.5), randRange(-0.5, 0.5)); // Falling snow noticeably
           break;
         case 'sand':
           col.set(rand() > 0.5 ? '#ffe082' : '#ffb74d');
-          vel.set(randRange(-3.0, -1.5), randRange(-0.8, -0.3), randRange(-2.0, -0.5));
+          vel.set(randRange(-5.0, -2.5), randRange(-1.5, -0.6), randRange(-3.0, -1.0)); // Blown sand storm
           break;
         default:
           col.set('#ffffff');
@@ -197,17 +228,18 @@ export default function WorldEnvironment() {
   const pointsRef = useRef<THREE.Points>(null);
   const wrapRandRef = useRef(createSeededRandom(708));
 
-  // 4. Update Particle positions imperatively around ball position
+  // 4. Update particle positions imperatively around the ball position
   useFrame((_, delta) => {
     if (!pointsRef.current) return;
     const geo = pointsRef.current.geometry;
     const posAttr = geo.getAttribute('position') as THREE.BufferAttribute;
 
     const ballPos = sphereRef.current?.position ?? new THREE.Vector3(0, 0, 0);
+    pointsRef.current.position.copy(ballPos);
     const particleSpeedScalar = 1.0;
 
     for (let i = 0; i < PARTICLE_COUNT; i++) {
-      // Read current position (which is absolute world coordinates)
+      // Read current local position.
       let px = posAttr.getX(i);
       let py = posAttr.getY(i);
       let pz = posAttr.getZ(i);
@@ -217,23 +249,22 @@ export default function WorldEnvironment() {
       py += velocities[i * 3 + 1] * particleSpeedScalar * delta;
       pz += velocities[i * 3 + 2] * particleSpeedScalar * delta;
 
-      // Check distance from ball, wrap particles around if they drift too far (keeps bounds around the sphere)
-      const distSq = (px - ballPos.x) ** 2 + (pz - ballPos.z) ** 2;
+      // Wrap particles when they drift outside the local weather volume.
+      const distSq = px ** 2 + pz ** 2;
       
-      // If particle drifts further than 18 units horizontally, warp it back around the ball
-      if (distSq > 324 || py < ballPos.y - 4.0 || py > ballPos.y + 14.0) {
+      if (distSq > 324 || py < -4.0 || py > 14.0) {
         const rand = wrapRandRef.current;
         const radius = rand() * 14.0 + 2.0;
         const angle = rand() * Math.PI * 2;
         
-        px = ballPos.x + Math.cos(angle) * radius;
-        pz = ballPos.z + Math.sin(angle) * radius;
+        px = Math.cos(angle) * radius;
+        pz = Math.sin(angle) * radius;
         
-        // Reset vertical Y to high/low position depending on velocity direction
+        // Reset vertical Y to high/low position depending on velocity direction.
         if (velocities[i * 3 + 1] < 0) {
-          py = ballPos.y + rand() * 4.0 + 8.0; // Wrap to top
+          py = rand() * 4.0 + 8.0;
         } else {
-          py = ballPos.y + rand() * 2.0 - 2.0; // Wrap to bottom
+          py = rand() * 2.0 - 2.0;
         }
       }
 
@@ -246,16 +277,42 @@ export default function WorldEnvironment() {
   // Calculate sizing based on weather type
   const particleSize = useMemo(() => {
     switch (weatherType) {
-      case 'clouds': return 0.25; // Large soft cloud blobs
-      case 'mist': return 0.20;
-      case 'leaves': return 0.15;
-      case 'fireflies': return 0.12;
-      case 'steam': return 0.18;
-      case 'neon': return 0.05;
-      case 'celebration': return 0.08;
-      case 'sand': return 0.08;
-      case 'snow': return 0.12;
+      case 'clouds': return 0.36;
+      case 'mist': return 0.30;
+      case 'leaves': return 0.20;
+      case 'fireflies': return 0.16;
+      case 'steam': return 0.24;
+      case 'neon': return 0.09;
+      case 'celebration': return 0.12;
+      case 'sand': return 0.13;
+      case 'snow': return 0.18;
       default: return 0.08;
+    }
+  }, [weatherType]);
+
+  const particleOpacity = useMemo(() => {
+    switch (weatherType) {
+      case 'mist':
+      case 'clouds':
+      case 'steam':
+        return 0.55;
+      case 'neon':
+      case 'fireflies':
+      case 'crystal':
+        return 0.95;
+      default:
+        return 0.85;
+    }
+  }, [weatherType]);
+
+  const particleBlending = useMemo(() => {
+    switch (weatherType) {
+      case 'neon':
+      case 'fireflies':
+      case 'crystal':
+        return THREE.AdditiveBlending;
+      default:
+        return THREE.NormalBlending;
     }
   }, [weatherType]);
 
@@ -274,7 +331,7 @@ export default function WorldEnvironment() {
 
       {/* Lightweight Storm Particles System */}
       {weatherType !== 'none' && (
-        <points ref={pointsRef}>
+        <points key={weatherType} ref={pointsRef} renderOrder={10}>
           <bufferGeometry>
             <bufferAttribute
               attach="attributes-position"
@@ -289,10 +346,14 @@ export default function WorldEnvironment() {
             size={particleSize}
             vertexColors
             transparent
-            opacity={0.75}
+            opacity={particleOpacity}
             sizeAttenuation={true}
             depthWrite={false}
-            blending={THREE.AdditiveBlending}
+            depthTest={false}
+            fog={false}
+            toneMapped={false}
+            blending={particleBlending}
+            map={particleTexture}
           />
         </points>
       )}

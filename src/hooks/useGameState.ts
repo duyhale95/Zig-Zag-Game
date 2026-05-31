@@ -21,18 +21,11 @@ interface GameState {
   // Remastered Cosmetics lists & state
   skins: Skin[];
   equippedSkinId: string;
-  trails: CosmeticItem[];
-  equippedTrailId: string;
   portals: CosmeticItem[];
   equippedPortalId: string;
   weathers: CosmeticItem[];
   equippedWeatherId: string;
   
-  // Customizer colors
-  premiumGlowColor: string;
-  premiumShadowColor: string;
-  premiumTrailColor: string;
-
   // Achievements
   achievements: Achievement[];
 
@@ -69,17 +62,10 @@ interface GameState {
   // Cosmetics purchasing / equipping
   equipSkin: (skinId: string) => void;
   buySkin: (skinId: string) => boolean;
-  equipTrail: (trailId: string) => void;
-  buyTrail: (trailId: string) => boolean;
   equipPortal: (portalId: string) => void;
   buyPortal: (portalId: string) => boolean;
   equipWeather: (weatherId: string) => void;
   buyWeather: (weatherId: string) => boolean;
-  
-  // Customizer color actions
-  setPremiumGlowColor: (color: string) => void;
-  setPremiumShadowColor: (color: string) => void;
-  setPremiumTrailColor: (color: string) => void;
 
   // Achievement tracker helper
   incrementAchievementProgress: (id: string, amount: number) => void;
@@ -118,16 +104,10 @@ export const useGameState = create<GameState>((set, get) => ({
   
   skins: storage.loadSkinsState(),
   equippedSkinId: storage.getEquippedSkin(),
-  trails: storage.loadTrailsState(),
-  equippedTrailId: storage.getEquippedTrail(),
   portals: storage.loadPortalsState(),
   equippedPortalId: storage.getEquippedPortal(),
   weathers: storage.loadWeathersState(),
   equippedWeatherId: storage.getEquippedWeather(),
-
-  premiumGlowColor: storage.getCustomGlow(),
-  premiumShadowColor: storage.getCustomShadow(),
-  premiumTrailColor: storage.getCustomTrailColor(),
 
   achievements: storage.getAchievements(),
 
@@ -361,32 +341,6 @@ export const useGameState = create<GameState>((set, get) => ({
     return false;
   },
 
-  // Trails
-  equipTrail: (trailId) => {
-    storage.setEquippedTrail(trailId);
-    set((state) => ({
-      equippedTrailId: trailId,
-      trails: state.trails.map((t) => ({ ...t, equipped: t.id === trailId }))
-    }));
-  },
-
-  buyTrail: (trailId) => {
-    const { trails, coins } = get();
-    const item = trails.find((t) => t.id === trailId);
-    if (item && !item.unlocked && coins >= item.price) {
-      const remainingCoins = coins - item.price;
-      const purchased = [...storage.getPurchasedTrails(), trailId];
-      storage.setCoins(remainingCoins);
-      storage.setPurchasedTrails(purchased);
-      set((state) => ({
-        coins: remainingCoins,
-        trails: state.trails.map((t) => t.id === trailId ? { ...t, unlocked: true } : t)
-      }));
-      get().incrementAchievementProgress('ach_buy_first_skin', 1);
-      return true;
-    }
-    return false;
-  },
 
   // Portals
   equipPortal: (portalId) => {
@@ -432,9 +386,15 @@ export const useGameState = create<GameState>((set, get) => ({
       const purchased = [...storage.getPurchasedWeathers(), weatherId];
       storage.setCoins(remainingCoins);
       storage.setPurchasedWeathers(purchased);
+      storage.setEquippedWeather(weatherId);
       set((state) => ({
         coins: remainingCoins,
-        weathers: state.weathers.map((w) => w.id === weatherId ? { ...w, unlocked: true } : w)
+        equippedWeatherId: weatherId,
+        weathers: state.weathers.map((w) => (
+          w.id === weatherId
+            ? { ...w, unlocked: true, equipped: true }
+            : { ...w, equipped: false }
+        ))
       }));
       get().incrementAchievementProgress('ach_buy_first_skin', 1);
       return true;
@@ -442,21 +402,6 @@ export const useGameState = create<GameState>((set, get) => ({
     return false;
   },
 
-  // Premium colors
-  setPremiumGlowColor: (color) => {
-    storage.setCustomGlow(color);
-    set({ premiumGlowColor: color });
-  },
-
-  setPremiumShadowColor: (color) => {
-    storage.setCustomShadow(color);
-    set({ premiumShadowColor: color });
-  },
-
-  setPremiumTrailColor: (color) => {
-    storage.setCustomTrailColor(color);
-    set({ premiumTrailColor: color });
-  },
 
   toggleSound: () => {
     const nextVal = !get().soundEnabled;

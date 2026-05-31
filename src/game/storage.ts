@@ -1,5 +1,5 @@
 import type { Skin, CosmeticItem, Achievement } from './types';
-import { INITIAL_SKINS, INITIAL_TRAILS, INITIAL_PORTALS, INITIAL_WEATHERS, INITIAL_ACHIEVEMENTS } from './constants';
+import { INITIAL_SKINS, INITIAL_PORTALS, INITIAL_WEATHERS, INITIAL_ACHIEVEMENTS } from './constants';
 
 const KEY_COINS = 'zigzag_coins';
 const KEY_HIGH_SCORE = 'zigzag_high_score';
@@ -13,17 +13,10 @@ const KEY_SOUND = 'zigzag_sound_enabled';
 const KEY_DARK = 'zigzag_dark_mode';
 
 // Remastered cosmetic keys
-const KEY_PURCHASED_TRAILS = 'zigzag_purchased_trails';
-const KEY_EQUIPPED_TRAIL = 'zigzag_equipped_trail';
 const KEY_PURCHASED_PORTALS = 'zigzag_purchased_portals';
 const KEY_EQUIPPED_PORTAL = 'zigzag_equipped_portal';
 const KEY_PURCHASED_WEATHERS = 'zigzag_purchased_weathers';
 const KEY_EQUIPPED_WEATHER = 'zigzag_equipped_weather';
-
-// Premium color keys
-const KEY_CUSTOM_GLOW = 'zigzag_custom_glow';
-const KEY_CUSTOM_SHADOW = 'zigzag_custom_shadow';
-const KEY_CUSTOM_TRAIL_COLOR = 'zigzag_custom_trail_color';
 
 // Achievements key
 const KEY_ACHIEVEMENTS = 'zigzag_achievements_progress';
@@ -119,22 +112,6 @@ export const storage = {
   },
 
   // Remastered Trails
-  getPurchasedTrails(): string[] {
-    const val = localStorage.getItem(KEY_PURCHASED_TRAILS);
-    return val ? JSON.parse(val) : ['trail_none'];
-  },
-
-  setPurchasedTrails(trails: string[]): void {
-    localStorage.setItem(KEY_PURCHASED_TRAILS, JSON.stringify(trails));
-  },
-
-  getEquippedTrail(): string {
-    return localStorage.getItem(KEY_EQUIPPED_TRAIL) || 'trail_none';
-  },
-
-  setEquippedTrail(trailId: string): void {
-    localStorage.setItem(KEY_EQUIPPED_TRAIL, trailId);
-  },
 
   // Remastered Portals
   getPurchasedPortals(): string[] {
@@ -172,30 +149,6 @@ export const storage = {
     localStorage.setItem(KEY_EQUIPPED_WEATHER, weatherId);
   },
 
-  // Premium Colors
-  getCustomGlow(): string {
-    return localStorage.getItem(KEY_CUSTOM_GLOW) || '#00e5ff'; // Cyan default
-  },
-
-  setCustomGlow(color: string): void {
-    localStorage.setItem(KEY_CUSTOM_GLOW, color);
-  },
-
-  getCustomShadow(): string {
-    return localStorage.getItem(KEY_CUSTOM_SHADOW) || '#000000'; // Black default
-  },
-
-  setCustomShadow(color: string): void {
-    localStorage.setItem(KEY_CUSTOM_SHADOW, color);
-  },
-
-  getCustomTrailColor(): string {
-    return localStorage.getItem(KEY_CUSTOM_TRAIL_COLOR) || '#ff3d00'; // Orange default
-  },
-
-  setCustomTrailColor(color: string): void {
-    localStorage.setItem(KEY_CUSTOM_TRAIL_COLOR, color);
-  },
 
   // Achievements Progress
   getAchievements(): Achievement[] {
@@ -229,16 +182,6 @@ export const storage = {
     }));
   },
 
-  loadTrailsState(): CosmeticItem[] {
-    const purchased = this.getPurchasedTrails();
-    const equipped = this.getEquippedTrail();
-
-    return INITIAL_TRAILS.map(item => ({
-      ...item,
-      unlocked: purchased.includes(item.id),
-      equipped: item.id === equipped
-    }));
-  },
 
   loadPortalsState(): CosmeticItem[] {
     const purchased = this.getPurchasedPortals();

@@ -14,9 +14,6 @@ export default function Ball() {
   const phase = useGameState((state) => state.phase);
   const skins = useGameState((state) => state.skins);
   const equippedSkinId = useGameState((state) => state.equippedSkinId);
-  const equippedTrailId = useGameState((state) => state.equippedTrailId);
-  const premiumTrailColor = useGameState((state) => state.premiumTrailColor);
-  const premiumGlowColor = useGameState((state) => state.premiumGlowColor);
 
   // Find the active skin configuration
   const activeSkin = useMemo(() => {
@@ -27,11 +24,6 @@ export default function Ball() {
   const rotationQuaternion = useRef(new THREE.Quaternion());
   const prevPosition = useRef(new THREE.Vector3(0, SPHERE_RADIUS, 0));
 
-  // Trail coordinate tracking history (up to 8 steps)
-  const TRAIL_LENGTH = 8;
-  const trailPositions = useRef<THREE.Vector3[]>([]);
-  const trailMeshes = useRef<(THREE.Mesh | null)[]>([]);
-
   // Bind sphereRef to groupRef on mount
   useEffect(() => {
     sphereRef.current = groupRef.current;
@@ -40,7 +32,7 @@ export default function Ball() {
     };
   }, []);
 
-  // Reset ball orientation and trails when starting a new run
+  // Reset ball orientation when starting a new run
   useEffect(() => {
     if (phase === 'ready' || phase === 'menu') {
       rotationQuaternion.current.set(0, 0, 0, 1);
@@ -48,21 +40,10 @@ export default function Ball() {
         meshRef.current.quaternion.copy(rotationQuaternion.current);
       }
       prevPosition.current.set(0, SPHERE_RADIUS, 0);
-      trailPositions.current = [];
-      
-      // Hide all trail parts initially
-      trailMeshes.current.forEach((m) => {
-        if (m) {
-          m.position.set(0, -999, 0); // Hide off-screen
-          if (m.material) {
-            (m.material as THREE.Material).opacity = 0;
-          }
-        }
-      });
     }
   }, [phase]);
 
-  useFrame((state) => {
+  useFrame(() => {
     if (phase !== 'playing' && phase !== 'gameover') return;
     if (!meshRef.current || !sphereRef.current) return;
 
@@ -82,64 +63,7 @@ export default function Ball() {
       const incrementalRotation = new THREE.Quaternion().setFromAxisAngle(rollAxis, rollAngle);
       rotationQuaternion.current.premultiply(incrementalRotation);
       meshRef.current.quaternion.copy(rotationQuaternion.current);
-
-      // 2. Trail updates: Record a trailing dot when moved a minimum spacing
-      const lastRecorded = trailPositions.current[0];
-      if (!lastRecorded || lastRecorded.distanceTo(currentPosition) > 0.32) {
-        trailPositions.current.unshift(currentPosition.clone());
-        if (trailPositions.current.length > TRAIL_LENGTH) {
-          trailPositions.current.pop();
-        }
-      }
     }
-
-    // 3. Animate the trail meshes (fade size & opacity imperatively)
-    const time = state.clock.getElapsedTime();
-    trailMeshes.current.forEach((m, idx) => {
-      if (!m) return;
-      const pos = trailPositions.current[idx];
-      const mat = m.material as THREE.MeshBasicMaterial;
-
-      if (pos && equippedTrailId !== 'trail_none') {
-        // Place trail slightly below center to hug path tiles
-        m.position.copy(pos);
-        m.position.y -= 0.1;
-
-        // Fading scale and opacity calculations
-        const factor = 1.0 - idx / TRAIL_LENGTH;
-        const pulse = 1.0 + Math.sin(time * 12.0 + idx) * 0.1;
-        const currentScale = factor * 0.7 * pulse;
-        m.scale.set(currentScale, currentScale, currentScale);
-
-        // Apply color profiles depending on active trail ID
-        mat.transparent = true;
-        mat.opacity = factor * 0.75;
-        
-        switch (equippedTrailId) {
-          case 'trail_fire':
-            mat.color.set(idx % 2 === 0 ? '#ff3d00' : '#ffab00'); // Orange / Yellow sparks
-            break;
-          case 'trail_ice':
-            mat.color.set('#00e5ff'); // Frozen Cyan
-            break;
-          case 'trail_crystal':
-            mat.color.set('#e040fb'); // Glowing purple
-            break;
-          case 'trail_neon':
-            // Glow color overridden by custom color option or default neon green
-            mat.color.set(premiumTrailColor || '#00e676');
-            break;
-          case 'trail_galaxy':
-            mat.color.set(idx % 3 === 0 ? '#d500f9' : idx % 3 === 1 ? '#00e5ff' : '#ffffff');
-            break;
-          default:
-            mat.color.set('#ffffff');
-        }
-      } else {
-        mat.opacity = 0;
-        m.position.set(0, -999, 0); // Hide
-      }
-    });
   });
 
   // 4. Procedural Textures Generator (Zero HTTP image asset loading overhead)
@@ -421,24 +345,6 @@ export default function Ball() {
       <mesh ref={meshRef} castShadow receiveShadow material={material}>
         <sphereGeometry args={[SPHERE_RADIUS, 32, 32]} />
       </mesh>
-      
-      {/* Dynamically simulated local light source inside group */}
-      {equippedTrailId !== 'trail_none' && (
-        <pointLight
-          position={[0, 0, 0]}
-          color={equippedTrailId === 'trail_neon' ? (premiumGlowColor || '#00e676') : (equippedTrailId === 'trail_fire' ? '#ff3d00' : '#00e5ff')}
-          intensity={1.8}
-          distance={2.5}
-        />
-      )}
-
-      {/* Render 3D coordinate trails */}
-      {Array.from({ length: TRAIL_LENGTH }).map((_, i) => (
-        <mesh key={i} ref={(el) => (trailMeshes.current[i] = el)}>
-          <sphereGeometry args={[SPHERE_RADIUS * 0.7, 8, 8]} />
-          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-        </mesh>
-      ))}
     </group>
   );
 }
