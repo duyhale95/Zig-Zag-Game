@@ -107,8 +107,8 @@ export interface FloatingTextState {
 export interface DecorationData {
   id: string;
   type: string; // theme string e.g. 'grassland'
+  variant: number;
   position: THREE.Vector3;
   scale: number;
   rotation: number;
 }
-

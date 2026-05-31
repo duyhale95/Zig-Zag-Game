@@ -14,6 +14,7 @@ function createSeededRandom(seed: number) {
 export interface DecorationData {
   id: string;
   type: string;
+  variant: number;
   position: THREE.Vector3;
   scale: number;
   rotation: number;
@@ -33,6 +34,7 @@ export function buildLevel(config: LevelConfig): LevelData {
   const collectibles: CollectibleState[] = [];
   const obstacles: ObstacleState[] = [];
   const decorations: DecorationData[] = [];
+  const decorationCandidates: DecorationData[] = [];
 
   const tileY = -TILE_DEPTH / 2;
 
@@ -154,26 +156,26 @@ export function buildLevel(config: LevelConfig): LevelData {
       }
     }
 
-    // Spawn surrounding landscape environment details (decorations)
-    // Generate them only on alternate tiles to prevent cluttering
-    if (i % 3 === 0) {
+    // Queue surrounding landscape environment details. They are filtered after
+    // path generation so props never land on a later nearby path segment.
+    if (i % 2 === 0) {
       const side = rand() > 0.5 ? 1 : -1;
       // Perpendicular vector to path
       const perpVec = currentDir.z !== 0 
         ? new THREE.Vector3(side, 0, 0)
         : new THREE.Vector3(0, 0, side);
       
-      // Calculate placement offset (at least 2 units away from path center)
-      const distOffset = 2.0 + rand() * 3.5;
+      const distOffset = 3.0 + rand() * 3.0;
       const decPos = nextPos.clone().addScaledVector(perpVec, distOffset);
       decPos.y = nextPos.y + TILE_DEPTH / 2; // Sit on the ground plane level
 
       const decType = config.theme; // We use theme string to load appropriate props
       const decId = `decoration_level_${config.levelNumber}_${i}`;
 
-      decorations.push({
+      decorationCandidates.push({
         id: decId,
         type: decType,
+        variant: Math.floor(rand() * 3),
         position: decPos,
         scale: 0.5 + rand() * 1.0,
         rotation: rand() * Math.PI * 2
@@ -187,6 +189,19 @@ export function buildLevel(config: LevelConfig): LevelData {
     lastTilePosition.y + TILE_DEPTH / 2, // sitting on top of the tile
     lastTilePosition.z
   );
+
+  const decorationClearance = TILE_SIZE * 1.6;
+  for (const candidate of decorationCandidates) {
+    const overlapsPath = tiles.some((tile) => {
+      const dx = Math.abs(candidate.position.x - tile.position.x);
+      const dz = Math.abs(candidate.position.z - tile.position.z);
+      return dx < decorationClearance && dz < decorationClearance;
+    });
+
+    if (!overlapsPath) {
+      decorations.push(candidate);
+    }
+  }
 
   return {
     tiles,
