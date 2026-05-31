@@ -31,7 +31,10 @@ export default function CameraController() {
         initialSphereZ + CAMERA_OFFSET_Z
       );
       
-      activeCamera.lookAt(initialSphereX, initialSphereY, initialSphereZ);
+      // Original ZigZag camera angle.
+      activeCamera.lookAt(
+        new THREE.Vector3(-(CAMERA_OFFSET_X - CAMERA_OFFSET_Z), 0, 0)
+      );
 
       // Reset camera zoom projection matrix
       const isMobile = window.innerWidth < 768;
@@ -49,12 +52,12 @@ export default function CameraController() {
     if (!spherePos) return;
 
     if (phase === 'playing' || phase === 'victory') {
-      // Instant fixed-offset follow. Same angle and responsiveness for every mode/level.
+      // Original instant camera position follow formula shared by Endless and Level modes.
       if (spherePos.y > -40) {
-        activeCamera.position.x = spherePos.x - CAMERA_OFFSET_X;
-        activeCamera.position.z = spherePos.z + CAMERA_OFFSET_Z;
-        activeCamera.position.y = spherePos.y + CAMERA_OFFSET_Y;
-        activeCamera.lookAt(spherePos.x, spherePos.y, spherePos.z);
+        const movementAverage = (spherePos.x - spherePos.z) / 2;
+        activeCamera.position.x = -CAMERA_OFFSET_X + movementAverage;
+        activeCamera.position.z = CAMERA_OFFSET_Z - movementAverage;
+        activeCamera.position.y = CAMERA_OFFSET_Y + SPHERE_RADIUS;
         
         lockPosition.current.copy(activeCamera.position);
       }
