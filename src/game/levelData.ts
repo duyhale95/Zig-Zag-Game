@@ -11,11 +11,20 @@ function createSeededRandom(seed: number) {
   };
 }
 
+export interface DecorationData {
+  id: string;
+  type: string;
+  position: THREE.Vector3;
+  scale: number;
+  rotation: number;
+}
+
 export interface LevelData {
   tiles: TileState[];
   collectibles: CollectibleState[];
   obstacles: ObstacleState[];
   goalPosition: THREE.Vector3;
+  decorations: DecorationData[];
 }
 
 export function buildLevel(config: LevelConfig): LevelData {
@@ -23,11 +32,11 @@ export function buildLevel(config: LevelConfig): LevelData {
   const tiles: TileState[] = [];
   const collectibles: CollectibleState[] = [];
   const obstacles: ObstacleState[] = [];
+  const decorations: DecorationData[] = [];
 
   const tileY = -TILE_DEPTH / 2;
 
   // 1. Generate the initial square platform
-  // Center it around (0, tileY, 0)
   const offset = Math.floor(PLATFORM_SIZE / 2) * TILE_SIZE;
   const startX = offset;
   let currentZ = 0;
@@ -46,19 +55,17 @@ export function buildLevel(config: LevelConfig): LevelData {
   }
 
   // Set initial path generator position to top-right of start platform
-  // (which is (startX, tileY, currentZ))
   const lastTilePosition = new THREE.Vector3(startX, tileY, currentZ);
 
   // 2. Generate the path segments
   let divergenceX = 0;
   let divergenceZ = 0;
   const maxDivergence = 3;
-  let currentDir = new THREE.Vector3(0, 0, -1);
+  const currentDir = new THREE.Vector3(0, 0, -1);
 
   for (let i = 0; i < config.pathLength; i++) {
-    // Generate simple straight pathways for Level 1, and more complex zigzags for higher levels
     const isLevel1 = config.levelNumber === 1;
-    const forceDirectionChance = isLevel1 ? 0.8 : 0.4; // Level 1 is mostly straight
+    const forceDirectionChance = isLevel1 ? 0.85 : 0.45; // Level 1 is mostly straight
 
     if (rand() > forceDirectionChance) {
       if (divergenceX >= maxDivergence) {
@@ -93,28 +100,32 @@ export function buildLevel(config: LevelConfig): LevelData {
       width: config.tileWidth
     });
 
-    // Spawn collectibles (Coins or Gems) - Do not spawn on the last tile (reserved for portal)
-    if (i < config.pathLength - 1 && rand() < config.gemSpawnRate) {
-      const isCoin = rand() < 0.3; // 30% coins, 70% gems
-      const collId = `${isCoin ? 'coin' : 'gem'}_level_${config.levelNumber}_${i}`;
+    // Spawn Collectibles (Crystals, Rare Crystals, Golden Balls)
+    // Do not spawn on the first 5 tiles or the last 3 tiles
+    if (i > 5 && i < config.pathLength - 3 && rand() < config.gemSpawnRate) {
+      const roll = rand();
+      const type: 'crystal' | 'rare_crystal' | 'golden_ball' =
+        roll < 0.05 ? 'golden_ball' : roll < 0.3 ? 'rare_crystal' : 'crystal';
+
+      const collId = `${type}_level_${config.levelNumber}_${i}`;
       
       collectibles.push({
         id: collId,
-        type: isCoin ? 'coin' : 'gem',
+        type,
+        // Place item on top of the tile
         position: new THREE.Vector3(nextPos.x, nextPos.y + TILE_DEPTH / 2 + 0.35, nextPos.z),
-        tileId: tileId,
+        tileId,
         collected: false
       });
     }
 
-    // Spawn obstacles (moving block)
-    // Only spawn obstacles if config.obstacleCount > 0, score high enough, and not on start/end tiles
+    // Spawn obstacles (moving blocks)
+    // Only spawn obstacles if config.obstacleCount > 0, and not on start/end tiles
     if (
       config.obstacleCount > 0 && 
-      i > 5 && 
-      i < config.pathLength - 5
+      i > 10 && 
+      i < config.pathLength - 10
     ) {
-      // Deterministically decide where to place obstacles based on config
       const segmentRatio = config.pathLength / (config.obstacleCount + 1);
       const isObstacleTile = Math.floor(i % segmentRatio) === 0;
 
@@ -137,10 +148,36 @@ export function buildLevel(config: LevelConfig): LevelData {
           ),
           direction: rand() > 0.5 ? 1 : -1,
           range: TILE_SIZE * 0.45,
-          speed: config.speed * 0.45,
+          speed: 1.5 + rand() * 1.5, // Constant moderate speeds (no hyper speed differences)
           axis: obstacleAxis
         });
       }
+    }
+
+    // Spawn surrounding landscape environment details (decorations)
+    // Generate them only on alternate tiles to prevent cluttering
+    if (i % 3 === 0) {
+      const side = rand() > 0.5 ? 1 : -1;
+      // Perpendicular vector to path
+      const perpVec = currentDir.z !== 0 
+        ? new THREE.Vector3(side, 0, 0)
+        : new THREE.Vector3(0, 0, side);
+      
+      // Calculate placement offset (at least 2 units away from path center)
+      const distOffset = 2.0 + rand() * 3.5;
+      const decPos = nextPos.clone().addScaledVector(perpVec, distOffset);
+      decPos.y = nextPos.y + TILE_DEPTH / 2; // Sit on the ground plane level
+
+      const decType = config.theme; // We use theme string to load appropriate props
+      const decId = `decoration_level_${config.levelNumber}_${i}`;
+
+      decorations.push({
+        id: decId,
+        type: decType,
+        position: decPos,
+        scale: 0.5 + rand() * 1.0,
+        rotation: rand() * Math.PI * 2
+      });
     }
   }
 
@@ -155,6 +192,7 @@ export function buildLevel(config: LevelConfig): LevelData {
     tiles,
     collectibles,
     obstacles,
-    goalPosition
+    goalPosition,
+    decorations
   };
 }

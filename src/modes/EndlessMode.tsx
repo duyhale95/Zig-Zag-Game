@@ -8,6 +8,7 @@ import Tile from '../components/Tile';
 import Collectible from '../components/Collectible';
 import FloatingText from '../components/FloatingText';
 import { sphereRef, physicsRef } from '../game/refs';
+import type { CollectibleState, ObstacleState, TileState } from '../game/types';
 
 // Preload sound clips
 const tapSound = new Audio('sounds/tap.mp3');
@@ -34,7 +35,7 @@ export default function EndlessMode() {
   const addFloatingText = useGameState((state) => state.addFloatingText);
 
   // Generator reference
-  const generatorRef = useRef<any>(null);
+  const generatorRef = useRef<ReturnType<typeof createEndlessGenerator> | null>(null);
   const currentTileIdRef = useRef<string | null>(null);
   const tileLastContactTime = useRef<Record<string, number>>({});
   const tileFallStartTimes = useRef<Record<string, number>>({});
@@ -48,12 +49,11 @@ export default function EndlessMode() {
     }
   }, [soundEnabled]);
 
-  // Initial endless platform setup (matches the original)
+  // Initial endless platform setup
   const initEndless = useCallback(() => {
-    const initialTiles: any[] = [];
+    const initialTiles: TileState[] = [];
     const tileY = -TILE_DEPTH / 2;
 
-    // Build the initial square platform (8x8 tiles of size 1.35)
     const offset = Math.floor(PLATFORM_SIZE / 2) * TILE_SIZE;
     const startX = offset;
     let currentZ = 0;
@@ -74,12 +74,11 @@ export default function EndlessMode() {
     const lastPos = new THREE.Vector3(startX, tileY, currentZ);
     generatorRef.current = createEndlessGenerator(lastPos);
 
-    // Seed lookahead tiles (matches original path growth)
-    const initialCollectibles: any[] = [];
-    const initialObstacles: any[] = [];
+    const initialCollectibles: CollectibleState[] = [];
+    const initialObstacles: ObstacleState[] = [];
     
     for (let i = 0; i < LOOKAHEAD_COUNT; i++) {
-      const { tile, collectible, obstacle } = generatorRef.current.generateSegment(0, TILE_SIZE, 0.2); // GEM_SPAWN_PROBABILITY = 0.2
+      const { tile, collectible, obstacle } = generatorRef.current.generateSegment(0, TILE_SIZE, 0.22); // Gem spawn rate
       initialTiles.push(tile);
       if (collectible) initialCollectibles.push(collectible);
       if (obstacle) initialObstacles.push(obstacle);
@@ -136,7 +135,7 @@ export default function EndlessMode() {
       window.removeEventListener('pointerdown', handleInput);
       window.removeEventListener('keydown', handleInput);
     };
-  }, [phase, addPoints, setPhase, playSound]);
+  }, [phase, addPoints, setPhase, playSound, paused]);
 
   useFrame((state, delta) => {
     const time = state.clock.getElapsedTime();
@@ -160,24 +159,23 @@ export default function EndlessMode() {
       if (generatorRef.current && sphereRef.current) {
         const spherePos = sphereRef.current.position;
         let lastGenPos = generatorRef.current.getState().lastTilePosition;
-        let distanceToPathEnd = spherePos.distanceTo(lastGenPos);
+        const distanceToPathEnd = spherePos.distanceTo(lastGenPos);
         
         if (distanceToPathEnd < 40) {
-          const newTilesBatch: any[] = [];
-          const newCollectiblesBatch: any[] = [];
-          const newObstaclesBatch: any[] = [];
+          const newTilesBatch: TileState[] = [];
+          const newCollectiblesBatch: CollectibleState[] = [];
+          const newObstaclesBatch: ObstacleState[] = [];
 
           while (spherePos.distanceTo(lastGenPos) < 40) {
             const { tile, collectible, obstacle } = generatorRef.current.generateSegment(
               score, 
               TILE_SIZE, 
-              0.2 // GEM_SPAWN_PROBABILITY = 0.2
+              0.22 // Gem spawn rate
             );
             newTilesBatch.push(tile);
             if (collectible) newCollectiblesBatch.push(collectible);
             if (obstacle) newObstaclesBatch.push(obstacle);
             
-            // update local lastGenPos for loop condition
             lastGenPos = tile.position;
           }
 
@@ -192,47 +190,58 @@ export default function EndlessMode() {
       }
 
       // 4. Animate & Check Obstacles
-      setObstacles((prevObstacles) =>
-        prevObstacles.map((obs) => {
-          const oscOffset = Math.sin(time * obs.speed) * obs.range;
-          const updatedPos = obs.startPosition.clone();
-          if (obs.axis === 'x') {
-            updatedPos.x += oscOffset;
-          } else {
-            updatedPos.z += oscOffset;
-          }
+      if (obstacles.length > 0) {
+        setObstacles((prevObstacles) =>
+          prevObstacles.map((obs) => {
+            const oscOffset = Math.sin(time * obs.speed) * obs.range;
+            const updatedPos = obs.startPosition.clone();
+            if (obs.axis === 'x') {
+              updatedPos.x += oscOffset;
+            } else {
+              updatedPos.z += oscOffset;
+            }
 
-          // Obstacle collision
-          if (sphereRef.current && sphereRef.current.position.distanceTo(updatedPos) < SPHERE_RADIUS + 0.35) {
-            playSound(fallSound);
-            setPhase('gameover');
-          }
+            // Obstacle collision
+            if (sphereRef.current && sphereRef.current.position.distanceTo(updatedPos) < SPHERE_RADIUS + 0.35) {
+              playSound(fallSound);
+              setPhase('gameover');
+            }
 
-          return { ...obs, position: updatedPos };
-        })
-      );
+            return { ...obs, position: updatedPos };
+          })
+        );
+      }
 
-      // 5. Collectibles intersection
+      // 5. Collectibles intersection (Standard Crystals, Rare Crystals, Golden Balls)
       setCollectibles((prev) => {
         const remaining: typeof prev = [];
+        let collectedAny = false;
         prev.forEach((coll) => {
           if (!sphereRef.current) return;
           const dist = sphereRef.current.position.distanceTo(coll.position);
           if (dist < SPHERE_RADIUS + 0.3 && physicsRef.isOnPlatform) {
+            collectedAny = true;
             playSound(gemSound);
-            if (coll.type === 'coin') {
-              addCoins(3);
-              addFloatingText('+3 Coins', coll.position, '#ffd700');
-            } else {
-              addPoints(1); // Gems score points in endless (replicated)
+            useGameState.getState().collectCollectible(coll.type);
+
+            if (coll.type === 'crystal') {
+              addPoints(1);
               addCoins(1);
-              addFloatingText('+1 Score', coll.position, '#e040fb');
+              addFloatingText('+1 score', coll.position, '#e040fb');
+            } else if (coll.type === 'rare_crystal') {
+              addPoints(3);
+              addCoins(5);
+              addFloatingText('+5 Coins!', coll.position, '#ff9100');
+            } else if (coll.type === 'golden_ball') {
+              addPoints(5);
+              addCoins(15);
+              addFloatingText('Golden Ball!', coll.position, '#ffd700');
             }
           } else {
             remaining.push(coll);
           }
         });
-        return remaining;
+        return collectedAny ? remaining : prev;
       });
 
       // 6. Physics: Stood check
@@ -299,9 +308,7 @@ export default function EndlessMode() {
         return nextTiles;
       });
 
-      // 8. Garbage Collection: Remove falling tiles that have finished falling (below -40)
-      // Since they fall at constant speed of 16 units/s starting at y = -2:
-      // They cross y = -40 in (40 - 2) / 16 = 2.375s. We remove them after 2.5s.
+      // 8. Garbage Collection
       const now = state.clock.getElapsedTime();
       const removedTileIds: string[] = [];
 
@@ -324,8 +331,7 @@ export default function EndlessMode() {
         setCollectibles((prev) => prev.filter((coll) => !removedTileIds.includes(coll.tileId)));
       }
 
-      // Also clean up any active elements that got left far behind (e.g. at other branch of fork)
-      // Threshold 45 units is completely off-screen and prevents visual popping.
+      // Clean up active elements left behind
       if (sphereRef.current) {
         const spherePos = sphereRef.current.position;
         setTiles((prev) => 
@@ -356,7 +362,6 @@ export default function EndlessMode() {
         setPhase('gameover');
       }
     } else if (phase === 'gameover') {
-      // Simulate gravity pull on sphere when falling off path (3D Projectile Motion / Parabolic Trajectory)
       if (sphereRef.current && sphereRef.current.position.y > OBJECT_REMOVAL_POSITION_Y) {
         physicsRef.velocity.y -= GRAVITY * delta;
         sphereRef.current.position.addScaledVector(physicsRef.velocity, delta);
@@ -368,18 +373,36 @@ export default function EndlessMode() {
 
   return (
     <>
-      {/* Path Tiles */}
-      {tiles.map((tile) => (
+      {/* Path Tiles (filtered by distance to ball to save draw calls) */}
+      {tiles.filter((tile) => {
+        if (!sphereRef.current) return true;
+        const bp = sphereRef.current.position;
+        const dx = Math.abs(tile.position.x - bp.x);
+        const dz = Math.abs(tile.position.z - bp.z);
+        return dx < 28 && dz < 28;
+      }).map((tile) => (
         <Tile key={tile.id} position={tile.position} status={tile.status} width={tile.width} />
       ))}
 
-      {/* Collectibles */}
-      {collectibles.map((coll) => (
+      {/* Collectibles (filtered by distance to ball) */}
+      {collectibles.filter((coll) => {
+        if (!sphereRef.current) return true;
+        const bp = sphereRef.current.position;
+        const dx = Math.abs(coll.position.x - bp.x);
+        const dz = Math.abs(coll.position.z - bp.z);
+        return dx < 28 && dz < 28;
+      }).map((coll) => (
         <Collectible key={coll.id} type={coll.type} position={coll.position} />
       ))}
 
-      {/* Moving Obstacles */}
-      {obstacles.map((obs) => (
+      {/* Moving Obstacles (filtered by distance to ball) */}
+      {obstacles.filter((obs) => {
+        if (!sphereRef.current) return true;
+        const bp = sphereRef.current.position;
+        const dx = Math.abs(obs.position.x - bp.x);
+        const dz = Math.abs(obs.position.z - bp.z);
+        return dx < 28 && dz < 28;
+      }).map((obs) => (
         <mesh key={obs.id} position={obs.position} castShadow receiveShadow>
           <boxGeometry args={[0.5, 0.4, 0.5]} />
           <meshStandardMaterial color="#d32f2f" roughness={0.1} metalness={0.8} />

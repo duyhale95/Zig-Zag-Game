@@ -11,8 +11,12 @@ interface FloatingTextProps {
   color: string;
 }
 
+type TextRef = THREE.Object3D & {
+  material?: THREE.Material;
+};
+
 export default function FloatingText({ id, position, content, color }: FloatingTextProps) {
-  const textRef = useRef<any>(null);
+  const textRef = useRef<TextRef>(null);
   const lifetime = useRef(0);
   const removeFloatingText = useGameState((state) => state.removeFloatingText);
 

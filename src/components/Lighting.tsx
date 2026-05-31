@@ -1,6 +1,9 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
 import { useGameState } from '../hooks/useGameState';
 import { LEVELS } from '../game/constants';
+import { sphereRef } from '../game/refs';
 
 export default function Lighting() {
   const currentLevel = useGameState((state) => state.currentLevel);
@@ -20,71 +23,23 @@ export default function Lighting() {
     
     const lvl = LEVELS.find(l => l.levelNumber === currentLevel) || LEVELS[0];
     switch (lvl.theme) {
-      case 'grassland':
+      case 'sky-islands':
         return {
-          ambientColor: '#d0f0c0',
+          ambientColor: '#e0f7fa',
           ambientIntensity: 0.7,
           dirColor: '#ffffff',
           dirIntensity: 1.0,
           dirPos: [10, 20, 10] as [number, number, number]
         };
-      case 'desert':
+      case 'bioluminescent-forest':
         return {
-          ambientColor: '#ffecb3',
-          ambientIntensity: 0.6,
-          dirColor: '#ffe082',
-          dirIntensity: 1.2,
-          dirPos: [15, 25, 5] as [number, number, number]
-        };
-      case 'snow':
-        return {
-          ambientColor: '#e0f7fa',
-          ambientIntensity: 0.8,
-          dirColor: '#ffffff',
-          dirIntensity: 0.7,
-          dirPos: [5, 20, 5] as [number, number, number]
-        };
-      case 'volcano':
-        return {
-          ambientColor: '#ff7043',
-          ambientIntensity: 0.4,
-          dirColor: '#ff3d00',
-          dirIntensity: 1.1,
-          dirPos: [10, 15, 5] as [number, number, number]
-        };
-      case 'neon-city':
-        return {
-          ambientColor: '#ba68c8',
-          ambientIntensity: 0.3,
-          dirColor: '#00e5ff',
+          ambientColor: '#004d40',
+          ambientIntensity: 0.5,
+          dirColor: '#80cbc4',
           dirIntensity: 0.8,
-          dirPos: [10, 20, 10] as [number, number, number]
-        };
-      case 'space-station':
-        return {
-          ambientColor: '#90a4ae',
-          ambientIntensity: 0.4,
-          dirColor: '#eceff1',
-          dirIntensity: 1.1,
-          dirPos: [20, 25, 20] as [number, number, number]
-        };
-      case 'cyber-world':
-        return {
-          ambientColor: '#00e676',
-          ambientIntensity: 0.2,
-          dirColor: '#00e676',
-          dirIntensity: 0.9,
           dirPos: [5, 15, 5] as [number, number, number]
         };
-      case 'ancient-temple':
-        return {
-          ambientColor: '#ffe082',
-          ambientIntensity: 0.5,
-          dirColor: '#ffb300',
-          dirIntensity: 0.9,
-          dirPos: [8, 18, 8] as [number, number, number]
-        };
-      case 'crystal-cave':
+      case 'crystal-cavern':
         return {
           ambientColor: '#e1bee7',
           ambientIntensity: 0.4,
@@ -92,13 +47,45 @@ export default function Lighting() {
           dirIntensity: 0.8,
           dirPos: [5, 15, 10] as [number, number, number]
         };
-      case 'final-dimension':
+      case 'ancient-machine':
         return {
-          ambientColor: '#ffffff',
-          ambientIntensity: 0.3,
-          dirColor: '#d500f9',
+          ambientColor: '#4e342e',
+          ambientIntensity: 0.5,
+          dirColor: '#ffb74d',
+          dirIntensity: 1.0,
+          dirPos: [10, 20, 5] as [number, number, number]
+        };
+      case 'ocean-paradise':
+        return {
+          ambientColor: '#e0f7fa',
+          ambientIntensity: 0.8,
+          dirColor: '#ffffff',
           dirIntensity: 1.2,
-          dirPos: [10, 25, 10] as [number, number, number]
+          dirPos: [12, 24, 12] as [number, number, number]
+        };
+      case 'neon-metropolis':
+        return {
+          ambientColor: '#ba68c8',
+          ambientIntensity: 0.3,
+          dirColor: '#00e5ff',
+          dirIntensity: 0.8,
+          dirPos: [10, 20, 10] as [number, number, number]
+        };
+      case 'countryside-village':
+        return {
+          ambientColor: '#ffcc80',
+          ambientIntensity: 0.6,
+          dirColor: '#ff7043',
+          dirIntensity: 1.1,
+          dirPos: [15, 20, 8] as [number, number, number]
+        };
+      case 'football-stadium':
+        return {
+          ambientColor: '#c8e6c9',
+          ambientIntensity: 0.7,
+          dirColor: '#ffffff',
+          dirIntensity: 1.3,
+          dirPos: [5, 25, 5] as [number, number, number]
         };
       default:
         return {
@@ -111,6 +98,19 @@ export default function Lighting() {
     }
   }, [currentLevel, gameMode]);
 
+  const lightRef = useRef<THREE.DirectionalLight>(null);
+
+  // Dynamic light centering: makes the directional light follow the ball
+  // allowing a much smaller shadow camera area (tight shadow box) and 512x512 map size for ultra high performance.
+  useFrame(() => {
+    if (lightRef.current && sphereRef.current) {
+      const bp = sphereRef.current.position;
+      lightRef.current.position.set(bp.x + theme.dirPos[0], bp.y + theme.dirPos[1], bp.z + theme.dirPos[2]);
+      lightRef.current.target.position.copy(bp);
+      lightRef.current.target.updateMatrixWorld();
+    }
+  });
+
   return (
     <>
       {/* Ambient Light: Indirect diffuse lighting */}
@@ -118,18 +118,18 @@ export default function Lighting() {
       
       {/* Directional Light: Mimics solar parallel rays & handles shadow calculations */}
       <directionalLight
+        ref={lightRef}
         castShadow
-        position={theme.dirPos}
         intensity={theme.dirIntensity}
         color={theme.dirColor}
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
-        shadow-camera-far={50}
-        shadow-camera-left={-12}
-        shadow-camera-right={12}
-        shadow-camera-top={12}
-        shadow-camera-bottom={-12}
-        shadow-bias={-0.0005}
+        shadow-mapSize-width={512}
+        shadow-mapSize-height={512}
+        shadow-camera-far={40}
+        shadow-camera-left={-8}
+        shadow-camera-right={8}
+        shadow-camera-top={8}
+        shadow-camera-bottom={-8}
+        shadow-bias={-0.001}
       />
     </>
   );

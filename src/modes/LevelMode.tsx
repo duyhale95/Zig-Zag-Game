@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { useGameState } from '../hooks/useGameState';
 import { buildLevel } from '../game/levelData';
 import type { LevelData } from '../game/levelData';
-import { LEVELS, SPHERE_RADIUS, TILE_DEPTH, FALL_DELAY_SECONDS, OBJECT_REMOVAL_POSITION_Y, GRAVITY } from '../game/constants';
+import { LEVELS, SPHERE_RADIUS, TILE_DEPTH, FALL_DELAY_SECONDS, OBJECT_REMOVAL_POSITION_Y, GRAVITY, INITIAL_SPEED } from '../game/constants';
 import Tile from '../components/Tile';
 import Collectible from '../components/Collectible';
 import GoalPortal from '../components/GoalPortal';
@@ -27,6 +27,8 @@ export default function LevelMode() {
   const addCoins = useGameState((state) => state.addCoins);
   const soundEnabled = useGameState((state) => state.soundEnabled);
   const paused = useGameState((state) => state.paused);
+  const enteringPortal = useGameState((state) => state.enteringPortal);
+  const setEnteringPortal = useGameState((state) => state.setEnteringPortal);
 
   // Entities list
   const tiles = useGameState((state) => state.tiles);
@@ -35,13 +37,17 @@ export default function LevelMode() {
   const setCollectibles = useGameState((state) => state.setCollectibles);
   const obstacles = useGameState((state) => state.obstacles);
   const setObstacles = useGameState((state) => state.setObstacles);
+  const setDecorations = useGameState((state) => state.setDecorations);
+  const goalPosition = useGameState((state) => state.goalPosition);
+  const setGoalPosition = useGameState((state) => state.setGoalPosition);
   const addFloatingText = useGameState((state) => state.addFloatingText);
 
   const levelDataRef = useRef<LevelData | null>(null);
   const currentTileIdRef = useRef<string | null>(null);
   const tileLastContactTime = useRef<Record<string, number>>({});
   const tileFallStartTimes = useRef<Record<string, number>>({});
-  const initialSpeed = useRef(5.0);
+  
+  const portalTimer = useRef(0);
 
   // Play a sound effect if enabled
   const playSound = useCallback((audio: HTMLAudioElement) => {
@@ -55,22 +61,25 @@ export default function LevelMode() {
   useEffect(() => {
     if (phase === 'ready' || phase === 'menu') {
       const lvlConfig = LEVELS.find((l) => l.levelNumber === currentLevel) || LEVELS[0];
-      initialSpeed.current = lvlConfig.speed;
       
       const built = buildLevel(lvlConfig);
       levelDataRef.current = built;
+      setGoalPosition(built.goalPosition);
 
       // Reset states
       setTiles(built.tiles);
       setCollectibles(built.collectibles);
       setObstacles(built.obstacles);
+      setDecorations(built.decorations);
       currentTileIdRef.current = null;
       tileLastContactTime.current = {};
+      portalTimer.current = 0;
       
-      // Reset imperative physics
-      physicsRef.reset(lvlConfig.speed);
+      // Reset imperative physics to uniform base speed
+      physicsRef.reset(INITIAL_SPEED);
+      setEnteringPortal(false);
     }
-  }, [currentLevel, phase, setTiles, setCollectibles, setObstacles]);
+  }, [currentLevel, phase, setTiles, setCollectibles, setObstacles, setDecorations, setGoalPosition, setEnteringPortal]);
 
   // Handle player inputs (Tap / Click / Keypress)
   useEffect(() => {
@@ -90,7 +99,7 @@ export default function LevelMode() {
         if (phase === 'ready') {
           playSound(uiSound);
           setPhase('playing');
-        } else if (phase === 'playing' && physicsRef.isOnPlatform && !paused) {
+        } else if (phase === 'playing' && physicsRef.isOnPlatform && !paused && !enteringPortal) {
           playSound(tapSound);
           // Toggle direction: 0 (Z-forward) <-> 1 (X-right)
           physicsRef.directionIndex = physicsRef.directionIndex === 0 ? 1 : 0;
@@ -108,17 +117,30 @@ export default function LevelMode() {
       window.removeEventListener('pointerdown', handleInput);
       window.removeEventListener('keydown', handleInput);
     };
-  }, [phase, addPoints, setPhase, playSound]);
+  }, [phase, addPoints, setPhase, playSound, paused, enteringPortal]);
 
   useFrame((state, delta) => {
     const time = state.clock.getElapsedTime();
 
     if (phase === 'playing' && !paused) {
+      // Portal Entry Cinematic Cutscene
+      if (enteringPortal) {
+        portalTimer.current += delta;
+        // Dampen ball velocity to halt it inside portal
+        physicsRef.speed = 0;
+        physicsRef.velocity.set(0, 0, 0);
+
+        if (portalTimer.current >= 1.5) {
+          setEnteringPortal(false);
+          setPhase('victory');
+        }
+        return;
+      }
+
       // Update Level Timer
       useGameState.setState({ levelElapsedTime: useGameState.getState().levelElapsedTime + delta });
 
       // 1. Calculate velocity & update sphere position (Affine Translation)
-      // Copy target direction instantly to keep it responsive
       physicsRef.currentDirection.copy(physicsRef.targetDirection);
       const moveDelta = physicsRef.currentDirection
         .clone()
@@ -135,65 +157,77 @@ export default function LevelMode() {
         10
       );
 
-      // 2. Animate Obstacles (moving red hazard blocks)
-      setObstacles((prevObstacles) =>
-        prevObstacles.map((obs) => {
-          const oscOffset = Math.sin(time * obs.speed) * obs.range;
-          const updatedPos = obs.startPosition.clone();
-          
-          if (obs.axis === 'x') {
-            updatedPos.x += oscOffset;
-          } else {
-            updatedPos.z += oscOffset;
-          }
-          
-          // Collision check: Ball intersects obstacle
-          if (sphereRef.current && sphereRef.current.position.distanceTo(updatedPos) < SPHERE_RADIUS + 0.35) {
-            playSound(fallSound);
-            setPhase('gameover');
-          }
+      // 2. Animate Obstacles (moving hazard blocks)
+      if (obstacles.length > 0) {
+        setObstacles((prevObstacles) =>
+          prevObstacles.map((obs) => {
+            const oscOffset = Math.sin(time * obs.speed) * obs.range;
+            const updatedPos = obs.startPosition.clone();
+            
+            if (obs.axis === 'x') {
+              updatedPos.x += oscOffset;
+            } else {
+              updatedPos.z += oscOffset;
+            }
+            
+            // Collision check: Ball intersects obstacle
+            if (sphereRef.current && sphereRef.current.position.distanceTo(updatedPos) < SPHERE_RADIUS + 0.35) {
+              playSound(fallSound);
+              setPhase('gameover');
+            }
 
-          return { ...obs, position: updatedPos };
-        })
-      );
+            return { ...obs, position: updatedPos };
+          })
+        );
+      }
 
-      // 3. Gem / Coin Collection & Collision Check
+      // 3. Remastered Crystals, Rare Crystals & Golden Balls Collection
       setCollectibles((prevCollectibles) => {
         const remaining: typeof prevCollectibles = [];
+        let collectedAny = false;
         prevCollectibles.forEach((coll) => {
           if (!sphereRef.current) return;
           const dist = sphereRef.current.position.distanceTo(coll.position);
           
           if (dist < SPHERE_RADIUS + 0.3 && physicsRef.isOnPlatform) {
-            // Picked up!
+            collectedAny = true;
             playSound(gemSound);
-            if (coll.type === 'coin') {
-              addCoins(5);
-              addFloatingText('+5 Coins', coll.position, '#ffd700');
-            } else {
-              addPoints(2); // Gems give bonus score points in levels
+            useGameState.getState().collectCollectible(coll.type);
+
+            if (coll.type === 'crystal') {
+              addPoints(1);
               addCoins(1);
-              addFloatingText('+2 Score', coll.position, '#e040fb');
+              addFloatingText('+1 Crystal', coll.position, '#e040fb');
+            } else if (coll.type === 'rare_crystal') {
+              addPoints(3);
+              addCoins(5);
+              addFloatingText('+5 Coins!', coll.position, '#ff9100');
+            } else if (coll.type === 'golden_ball') {
+              addPoints(5);
+              addCoins(15);
+              addFloatingText('Golden Ball!', coll.position, '#ffd700');
             }
           } else {
             remaining.push(coll);
           }
         });
-        return remaining;
+        return collectedAny ? remaining : prevCollectibles;
       });
 
       // 4. Goal Portal Collision Check (Victory Condition)
       if (levelDataRef.current && sphereRef.current) {
         const distToGoal = sphereRef.current.position.distanceTo(levelDataRef.current.goalPosition);
         if (distToGoal < 0.65) {
-          // Trigger Confetti!
-          confetti({
-            particleCount: 80,
-            spread: 60,
-            origin: { y: 0.7 }
-          });
+          // Trigger Transition
+          setEnteringPortal(true);
+          physicsRef.enteringPortal = true;
           playSound(winSound);
-          setPhase('victory');
+          
+          confetti({
+            particleCount: 100,
+            spread: 70,
+            origin: { y: 0.6 }
+          });
         }
       }
 
@@ -204,7 +238,6 @@ export default function LevelMode() {
       if (sphereRef.current) {
         const spherePos = sphereRef.current.position;
         for (const tile of tiles) {
-          // Only active tiles can support the ball
           if (tile.status === 'active') {
             const halfW = tile.width / 2;
             if (
@@ -217,7 +250,6 @@ export default function LevelMode() {
             ) {
               localIsOnPlatform = true;
               stoodTileId = tile.id;
-              // Record contact time to schedule falling trigger
               tileLastContactTime.current[tile.id] = state.clock.getElapsedTime();
               break;
             }
@@ -229,7 +261,6 @@ export default function LevelMode() {
       currentTileIdRef.current = stoodTileId;
 
       // 6. Trigger Tile Fall animation
-      // When ball leaves a tile, we mark it to fall after a short delay
       setTiles((prevTiles) => {
         let triggerPlatformFall = false;
         
@@ -287,14 +318,13 @@ export default function LevelMode() {
         setCollectibles((prev) => prev.filter((coll) => !removedTileIds.includes(coll.tileId)));
       }
 
-      // Fall off detection: Fall to the abyss
+      // Fall off detection
       if (!localIsOnPlatform) {
         playSound(fallSound);
         setPhase('gameover');
       }
     } 
     else if (phase === 'gameover') {
-      // Simulate gravity pull on sphere when falling off path (3D Projectile Motion / Parabolic Trajectory)
       if (sphereRef.current && sphereRef.current.position.y > OBJECT_REMOVAL_POSITION_Y) {
         physicsRef.velocity.y -= GRAVITY * delta;
         sphereRef.current.position.addScaledVector(physicsRef.velocity, delta);
@@ -306,18 +336,36 @@ export default function LevelMode() {
 
   return (
     <>
-      {/* Render dynamic Level Tiles */}
-      {tiles.map((tile) => (
+      {/* Render dynamic Level Tiles (filtered by distance to ball to save draw calls) */}
+      {tiles.filter((tile) => {
+        if (!sphereRef.current) return true;
+        const bp = sphereRef.current.position;
+        const dx = Math.abs(tile.position.x - bp.x);
+        const dz = Math.abs(tile.position.z - bp.z);
+        return dx < 28 && dz < 28;
+      }).map((tile) => (
         <Tile key={tile.id} position={tile.position} status={tile.status} width={tile.width} />
       ))}
 
-      {/* Render dynamic Collectibles */}
-      {collectibles.map((coll) => (
+      {/* Render dynamic Collectibles (filtered by distance to ball) */}
+      {collectibles.filter((coll) => {
+        if (!sphereRef.current) return true;
+        const bp = sphereRef.current.position;
+        const dx = Math.abs(coll.position.x - bp.x);
+        const dz = Math.abs(coll.position.z - bp.z);
+        return dx < 28 && dz < 28;
+      }).map((coll) => (
         <Collectible key={coll.id} type={coll.type} position={coll.position} />
       ))}
 
-      {/* Moving Obstacles */}
-      {obstacles.map((obs) => (
+      {/* Moving Obstacles (filtered by distance to ball) */}
+      {obstacles.filter((obs) => {
+        if (!sphereRef.current) return true;
+        const bp = sphereRef.current.position;
+        const dx = Math.abs(obs.position.x - bp.x);
+        const dz = Math.abs(obs.position.z - bp.z);
+        return dx < 28 && dz < 28;
+      }).map((obs) => (
         <mesh key={obs.id} position={obs.position} castShadow receiveShadow>
           <boxGeometry args={[0.5, 0.4, 0.5]} />
           <meshStandardMaterial color="#d32f2f" roughness={0.1} metalness={0.8} />
@@ -325,8 +373,8 @@ export default function LevelMode() {
       ))}
 
       {/* Level Exit Goal Portal */}
-      {levelDataRef.current && (
-        <GoalPortal position={levelDataRef.current.goalPosition} />
+      {goalPosition && (
+        <GoalPortal position={goalPosition} />
       )}
 
       {/* Floating Billboard text notifications */}

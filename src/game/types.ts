@@ -9,31 +9,51 @@ export type GamePhase =
   | 'gameover' 
   | 'victory';
 
-export type SkinCategory = 'basic' | 'texture' | 'model';
+export type SkinCategory = 'color' | 'material' | 'texture';
 
 export interface Skin {
   id: string;
   name: string;
   category: SkinCategory;
   price: number;
-  value: string; // Hex color for basic, texture path for texture, or model name for model
+  value: string; // Hex color or specific configuration name
   unlocked: boolean;
   equipped: boolean;
   metalness?: number;
   roughness?: number;
+  transmission?: number;
+  thickness?: number;
+  opacity?: number;
+  transparent?: boolean;
+}
+
+export interface CosmeticItem {
+  id: string;
+  name: string;
+  price: number;
+  value: string;
+  unlocked: boolean;
+  equipped: boolean;
+}
+
+export interface Achievement {
+  id: string;
+  name: string;
+  description: string;
+  unlocked: boolean;
+  progress: number;
+  targetProgress: number;
 }
 
 export type LevelTheme =
-  | 'grassland'
-  | 'desert'
-  | 'snow'
-  | 'volcano'
-  | 'neon-city'
-  | 'space-station'
-  | 'cyber-world'
-  | 'ancient-temple'
-  | 'crystal-cave'
-  | 'final-dimension';
+  | 'sky-islands'
+  | 'bioluminescent-forest'
+  | 'crystal-cavern'
+  | 'ancient-machine'
+  | 'ocean-paradise'
+  | 'neon-metropolis'
+  | 'countryside-village'
+  | 'football-stadium';
 
 export interface LevelConfig {
   levelNumber: number;
@@ -61,7 +81,7 @@ export interface TileState {
 
 export interface CollectibleState {
   id: string;
-  type: 'gem' | 'coin';
+  type: 'crystal' | 'rare_crystal' | 'golden_ball';
   position: THREE.Vector3;
   tileId: string;
   collected: boolean;
@@ -83,3 +103,12 @@ export interface FloatingTextState {
   content: string;
   color: string;
 }
+
+export interface DecorationData {
+  id: string;
+  type: string; // theme string e.g. 'grassland'
+  position: THREE.Vector3;
+  scale: number;
+  rotation: number;
+}
+

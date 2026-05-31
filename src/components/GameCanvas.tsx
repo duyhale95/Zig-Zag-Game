@@ -4,6 +4,8 @@ import { LEVELS } from '../game/constants';
 import CameraController from './CameraController';
 import Lighting from './Lighting';
 import Ball from './Ball';
+import WorldEnvironment from './WorldEnvironment';
+import EnvironmentDetails from './EnvironmentDetails';
 import LevelMode from '../modes/LevelMode';
 import EndlessMode from '../modes/EndlessMode';
 
@@ -33,7 +35,7 @@ export default function GameCanvas() {
           far: 60, // CAMERA_FAR
           near: 0.1,
         }}
-        gl={{ antialias: true, alpha: false, preserveDrawingBuffer: true }}
+        gl={{ antialias: true, alpha: false }}
       >
         {/* Fog represents the atmospheric scattering factor in the rasterization pipeline */}
         <fogExp2 attach="fog" args={[fogSettings.color, fogSettings.density]} />
@@ -42,6 +44,8 @@ export default function GameCanvas() {
         <color attach="background" args={[fogSettings.color]} />
 
         {/* Global Graphics Entities */}
+        <WorldEnvironment />
+        <EnvironmentDetails />
         <Lighting />
         <CameraController />
         <Ball />

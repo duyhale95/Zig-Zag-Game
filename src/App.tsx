@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useGameState } from './hooks/useGameState';
 import GameCanvas from './components/GameCanvas';
 import HUD from './components/HUD';
@@ -13,6 +14,8 @@ export default function App() {
   const setPhase = useGameState((state) => state.setPhase);
   const gameMode = useGameState((state) => state.gameMode);
   const setGameMode = useGameState((state) => state.setGameMode);
+  const enteringPortal = useGameState((state) => state.enteringPortal);
+  const achievements = useGameState((state) => state.achievements);
   
   const score = useGameState((state) => state.score);
   const highScore = useGameState((state) => state.highScore);
@@ -28,6 +31,9 @@ export default function App() {
   const toggleSound = useGameState((state) => state.toggleSound);
   const darkMode = useGameState((state) => state.darkMode);
   const toggleDarkMode = useGameState((state) => state.toggleDarkMode);
+
+  // Local achievements modal visibility state
+  const [showAchievements, setShowAchievements] = useState(false);
 
   // Play button click sounds
   const playClickSound = () => {
@@ -91,6 +97,9 @@ export default function App() {
       {/* 3D WebGL Canvas Layer */}
       <GameCanvas />
 
+      {/* Portal entry fade-to-black cinematic overlay */}
+      <div className={`portal-fade-overlay ${enteringPortal ? 'fade-in' : ''}`} />
+
       {/* Heads-up display for live gameplay overlay */}
       <HUD />
 
@@ -108,7 +117,7 @@ export default function App() {
               margin: '6px 0 0 0',
               textTransform: 'uppercase'
             }}>
-              Omega Edition
+              Remastered Edition
             </p>
 
             <div className="menu-btn-group">
@@ -116,8 +125,8 @@ export default function App() {
                 onClick={() => { playClickSound(); setPhase('level-select'); }} 
                 className="menu-btn menu-btn-primary"
               >
-                <span>Campaign Levels</span>
-                <span>🏆</span>
+                <span>Campaign Journey</span>
+                <span>🗺️</span>
               </button>
               <button 
                 onClick={handleStartEndless} 
@@ -130,12 +139,19 @@ export default function App() {
                 onClick={() => { playClickSound(); setPhase('store'); }} 
                 className="menu-btn"
               >
-                <span>Skins Customizer</span>
+                <span>Customizer Shop</span>
                 <span>✨</span>
+              </button>
+              <button 
+                onClick={() => { playClickSound(); setShowAchievements(true); }} 
+                className="menu-btn"
+              >
+                <span>Achievements</span>
+                <span>🏆</span>
               </button>
             </div>
 
-            <div style={{ display: 'flex', gap: '16px', marginTop: '36px' }}>
+            <div style={{ display: 'flex', gap: '16px', marginTop: '24px' }}>
               <button 
                 onClick={() => { playClickSound(); toggleSound(); }} 
                 className="menu-btn" 
@@ -153,7 +169,7 @@ export default function App() {
             </div>
 
             <div className="menu-footer">
-              <p style={{ margin: 0 }}>Computer Graphics Course Project • Rebuilt with Three.js</p>
+              <p style={{ margin: 0 }}>Computer Graphics Course Project • Remastered Showcase</p>
             </div>
           </div>
         </div>
@@ -165,7 +181,91 @@ export default function App() {
       {/* Customizer customization store view */}
       {phase === 'store' && <Store />}
 
-      {/* Ready Tap-to-play overlay catching click events */}
+      {/* Achievements Overlay Popup */}
+      {showAchievements && (
+        <div className={`ui-modal ${modalThemeClass}`} style={{ zIndex: 900 }}>
+          <div className="game-over-panel achievements-panel" style={{ maxWidth: '480px', width: '90%', maxHeight: '80vh', overflowY: 'auto' }}>
+            <h2 style={{ 
+              margin: '0 0 10px 0', 
+              fontSize: '28px', 
+              fontWeight: 800, 
+              color: darkMode ? '#ffffff' : '#0f172a',
+              letterSpacing: '0.5px'
+            }}>
+              🏆 Achievements
+            </h2>
+            <p style={{ opacity: 0.65, fontSize: '13px', margin: '0 0 24px 0' }}>
+              Complete milestones and unlock custom ball skins!
+            </p>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', textAlign: 'left', marginBottom: '24px' }}>
+              {achievements.map((ach) => {
+                const percent = Math.min(100, Math.floor((ach.progress / ach.targetProgress) * 100));
+                
+                return (
+                  <div 
+                    key={ach.id} 
+                    style={{
+                      background: ach.unlocked 
+                        ? 'rgba(16, 185, 129, 0.08)' 
+                        : (darkMode ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)'),
+                      border: ach.unlocked 
+                        ? '1px solid rgba(16, 185, 129, 0.25)' 
+                        : (darkMode ? '1px solid rgba(255,255,255,0.05)' : '1px solid rgba(0,0,0,0.05)'),
+                      padding: '12px 16px',
+                      borderRadius: '12px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '6px'
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontWeight: 700, fontSize: '14px', color: ach.unlocked ? '#10b981' : (darkMode ? '#ffffff' : '#0f172a') }}>
+                        {ach.name} {ach.unlocked && '✅'}
+                      </span>
+                      <span style={{ fontSize: '11px', opacity: 0.7, fontWeight: 600 }}>
+                        {ach.progress}/{ach.targetProgress}
+                      </span>
+                    </div>
+                    
+                    <span style={{ fontSize: '11px', opacity: 0.65, lineHeight: 1.3 }}>
+                      {ach.description}
+                    </span>
+
+                    {/* Progress Bar */}
+                    <div style={{ 
+                      width: '100%', 
+                      height: '6px', 
+                      background: darkMode ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)', 
+                      borderRadius: '3px',
+                      overflow: 'hidden',
+                      marginTop: '4px'
+                    }}>
+                      <div style={{ 
+                        width: `${percent}%`, 
+                        height: '100%', 
+                        background: ach.unlocked ? '#10b981' : '#6366f1',
+                        borderRadius: '3px',
+                        transition: 'width 0.5s ease-out'
+                      }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <button 
+              onClick={() => { playClickSound(); setShowAchievements(false); }} 
+              className="menu-btn menu-btn-primary" 
+              style={{ width: '100%', padding: '12px', justifyContent: 'center' }}
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Ready Tap-to-play overlay */}
       {phase === 'ready' && (
         <div className="ui-modal ready-overlay">
           <div className="tap-indicator">
@@ -243,7 +343,7 @@ export default function App() {
                 color: '#fbbf24' 
               }}>
                 <span>Coins Collected:</span>
-                <strong>+{gameMode === 'endless' ? Math.floor(score * 0.1) : score} 🟡</strong>
+                <strong>+{gameMode === 'endless' ? Math.floor(score * 0.15) : score} 🟡</strong>
               </div>
               <div style={{ fontSize: '12px', opacity: 0.5, textAlign: 'center', marginTop: '4px' }}>
                 Total Balance: {coins} Coins

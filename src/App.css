@@ -237,3 +237,26 @@
   border-color: rgba(0, 0, 0, 0.15);
   color: #0f172a;
 }
+
+/* Portal entry cinematic transition overlay */
+.portal-fade-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: #000000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.5s ease-in-out;
+  z-index: 9999;
+}
+.portal-fade-overlay.fade-in {
+  opacity: 1;
+}
+
+/* Achievements Modal adjustments */
+.achievements-panel {
+  border: 1px solid rgba(139, 92, 246, 0.15) !important;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4), 0 0 40px rgba(139, 92, 246, 0.1) !important;
+}

@@ -1,5 +1,5 @@
-import type { Skin } from './types';
-import { INITIAL_SKINS } from './constants';
+import type { Skin, CosmeticItem, Achievement } from './types';
+import { INITIAL_SKINS, INITIAL_TRAILS, INITIAL_PORTALS, INITIAL_WEATHERS, INITIAL_ACHIEVEMENTS } from './constants';
 
 const KEY_COINS = 'zigzag_coins';
 const KEY_HIGH_SCORE = 'zigzag_high_score';
@@ -11,6 +11,22 @@ const KEY_PURCHASED_SKINS = 'zigzag_purchased_skins';
 const KEY_EQUIPPED_SKIN = 'zigzag_equipped_skin';
 const KEY_SOUND = 'zigzag_sound_enabled';
 const KEY_DARK = 'zigzag_dark_mode';
+
+// Remastered cosmetic keys
+const KEY_PURCHASED_TRAILS = 'zigzag_purchased_trails';
+const KEY_EQUIPPED_TRAIL = 'zigzag_equipped_trail';
+const KEY_PURCHASED_PORTALS = 'zigzag_purchased_portals';
+const KEY_EQUIPPED_PORTAL = 'zigzag_equipped_portal';
+const KEY_PURCHASED_WEATHERS = 'zigzag_purchased_weathers';
+const KEY_EQUIPPED_WEATHER = 'zigzag_equipped_weather';
+
+// Premium color keys
+const KEY_CUSTOM_GLOW = 'zigzag_custom_glow';
+const KEY_CUSTOM_SHADOW = 'zigzag_custom_shadow';
+const KEY_CUSTOM_TRAIL_COLOR = 'zigzag_custom_trail_color';
+
+// Achievements key
+const KEY_ACHIEVEMENTS = 'zigzag_achievements_progress';
 
 export const storage = {
   getCoins(): number {
@@ -102,7 +118,106 @@ export const storage = {
     localStorage.setItem(KEY_DARK, enabled.toString());
   },
 
-  // Helper to load detailed Skin structs based on configuration
+  // Remastered Trails
+  getPurchasedTrails(): string[] {
+    const val = localStorage.getItem(KEY_PURCHASED_TRAILS);
+    return val ? JSON.parse(val) : ['trail_none'];
+  },
+
+  setPurchasedTrails(trails: string[]): void {
+    localStorage.setItem(KEY_PURCHASED_TRAILS, JSON.stringify(trails));
+  },
+
+  getEquippedTrail(): string {
+    return localStorage.getItem(KEY_EQUIPPED_TRAIL) || 'trail_none';
+  },
+
+  setEquippedTrail(trailId: string): void {
+    localStorage.setItem(KEY_EQUIPPED_TRAIL, trailId);
+  },
+
+  // Remastered Portals
+  getPurchasedPortals(): string[] {
+    const val = localStorage.getItem(KEY_PURCHASED_PORTALS);
+    return val ? JSON.parse(val) : ['portal_default'];
+  },
+
+  setPurchasedPortals(portals: string[]): void {
+    localStorage.setItem(KEY_PURCHASED_PORTALS, JSON.stringify(portals));
+  },
+
+  getEquippedPortal(): string {
+    return localStorage.getItem(KEY_EQUIPPED_PORTAL) || 'portal_default';
+  },
+
+  setEquippedPortal(portalId: string): void {
+    localStorage.setItem(KEY_EQUIPPED_PORTAL, portalId);
+  },
+
+  // Remastered Weathers
+  getPurchasedWeathers(): string[] {
+    const val = localStorage.getItem(KEY_PURCHASED_WEATHERS);
+    return val ? JSON.parse(val) : ['weather_default'];
+  },
+
+  setPurchasedWeathers(weathers: string[]): void {
+    localStorage.setItem(KEY_PURCHASED_WEATHERS, JSON.stringify(weathers));
+  },
+
+  getEquippedWeather(): string {
+    return localStorage.getItem(KEY_EQUIPPED_WEATHER) || 'weather_default';
+  },
+
+  setEquippedWeather(weatherId: string): void {
+    localStorage.setItem(KEY_EQUIPPED_WEATHER, weatherId);
+  },
+
+  // Premium Colors
+  getCustomGlow(): string {
+    return localStorage.getItem(KEY_CUSTOM_GLOW) || '#00e5ff'; // Cyan default
+  },
+
+  setCustomGlow(color: string): void {
+    localStorage.setItem(KEY_CUSTOM_GLOW, color);
+  },
+
+  getCustomShadow(): string {
+    return localStorage.getItem(KEY_CUSTOM_SHADOW) || '#000000'; // Black default
+  },
+
+  setCustomShadow(color: string): void {
+    localStorage.setItem(KEY_CUSTOM_SHADOW, color);
+  },
+
+  getCustomTrailColor(): string {
+    return localStorage.getItem(KEY_CUSTOM_TRAIL_COLOR) || '#ff3d00'; // Orange default
+  },
+
+  setCustomTrailColor(color: string): void {
+    localStorage.setItem(KEY_CUSTOM_TRAIL_COLOR, color);
+  },
+
+  // Achievements Progress
+  getAchievements(): Achievement[] {
+    const val = localStorage.getItem(KEY_ACHIEVEMENTS);
+    if (!val) return INITIAL_ACHIEVEMENTS;
+    try {
+      const parsed: Achievement[] = JSON.parse(val);
+      // Merge with initial just in case schema changes
+      return INITIAL_ACHIEVEMENTS.map(initial => {
+        const saved = parsed.find(p => p.id === initial.id);
+        return saved ? { ...initial, ...saved } : initial;
+      });
+    } catch {
+      return INITIAL_ACHIEVEMENTS;
+    }
+  },
+
+  setAchievements(achievements: Achievement[]): void {
+    localStorage.setItem(KEY_ACHIEVEMENTS, JSON.stringify(achievements));
+  },
+
+  // Helper to load detailed structs
   loadSkinsState(): Skin[] {
     const purchased = this.getPurchasedSkins();
     const equipped = this.getEquippedSkin();
@@ -111,6 +226,39 @@ export const storage = {
       ...skin,
       unlocked: purchased.includes(skin.id),
       equipped: skin.id === equipped
+    }));
+  },
+
+  loadTrailsState(): CosmeticItem[] {
+    const purchased = this.getPurchasedTrails();
+    const equipped = this.getEquippedTrail();
+
+    return INITIAL_TRAILS.map(item => ({
+      ...item,
+      unlocked: purchased.includes(item.id),
+      equipped: item.id === equipped
+    }));
+  },
+
+  loadPortalsState(): CosmeticItem[] {
+    const purchased = this.getPurchasedPortals();
+    const equipped = this.getEquippedPortal();
+
+    return INITIAL_PORTALS.map(item => ({
+      ...item,
+      unlocked: purchased.includes(item.id),
+      equipped: item.id === equipped
+    }));
+  },
+
+  loadWeathersState(): CosmeticItem[] {
+    const purchased = this.getPurchasedWeathers();
+    const equipped = this.getEquippedWeather();
+
+    return INITIAL_WEATHERS.map(item => ({
+      ...item,
+      unlocked: purchased.includes(item.id),
+      equipped: item.id === equipped
     }));
   }
 };

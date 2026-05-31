@@ -20,14 +20,12 @@ export default function Tile({ position, status, width }: Omit<TileProps, 'id'>)
   
   // Track falling animation locally to avoid React state triggers on every frame
   const localY = useRef(position.y);
-  const fallVelocity = useRef(0);
 
   // Sync state position changes (e.g. on reset)
   useEffect(() => {
     localY.current = position.y;
-    fallVelocity.current = 0;
     if (groupRef.current) {
-      groupRef.current.position.y = position.y;
+      groupRef.current.position.copy(position);
     }
   }, [position]);
 
@@ -46,7 +44,7 @@ export default function Tile({ position, status, width }: Omit<TileProps, 'id'>)
   // Level theme detection
   const theme = useMemo<LevelTheme>(() => {
     if (gameMode === 'endless') {
-      return 'neon-city'; // Use neon-city style as default for endless
+      return 'neon-metropolis';
     }
     const lvl = LEVELS.find(l => l.levelNumber === currentLevel) || LEVELS[0];
     return lvl.theme;
@@ -57,78 +55,61 @@ export default function Tile({ position, status, width }: Omit<TileProps, 'id'>)
     const defaultColor = '#5c6bc0';
 
     switch (theme) {
-      case 'grassland':
+      case 'sky-islands':
         return new THREE.MeshStandardMaterial({
-          color: '#8d6e63', // earthy dirt block base
-          roughness: 0.8,
+          color: '#e0f7fa',
+          roughness: 0.2,
           metalness: 0.1,
         });
-      case 'desert':
+      case 'bioluminescent-forest':
         return new THREE.MeshStandardMaterial({
-          color: '#ffcc80', // bright yellow sandstone
+          color: '#1b3024',
+          roughness: 0.8,
+          metalness: 0.1,
+          emissive: '#004d40',
+          emissiveIntensity: 0.2,
+        });
+      case 'crystal-cavern':
+        // Standard material with emissive glow instead of physical transmission
+        return new THREE.MeshStandardMaterial({
+          color: '#311b92',
+          roughness: 0.4,
+          metalness: 0.2,
+          emissive: '#4a148c',
+          emissiveIntensity: 0.4,
+        });
+      case 'ancient-machine':
+        return new THREE.MeshStandardMaterial({
+          color: '#37474f',
+          roughness: 0.4,
+          metalness: 0.8,
+        });
+      case 'ocean-paradise':
+        // Optimized transparent standard material
+        return new THREE.MeshStandardMaterial({
+          color: '#006064',
+          roughness: 0.2,
+          metalness: 0.1,
+          transparent: true,
+          opacity: 0.85,
+        });
+      case 'neon-metropolis':
+        return new THREE.MeshStandardMaterial({
+          color: '#121212',
+          roughness: 0.2,
+          metalness: 0.9,
+        });
+      case 'countryside-village':
+        return new THREE.MeshStandardMaterial({
+          color: '#8d6e63',
           roughness: 0.9,
           metalness: 0.05,
         });
-      case 'snow':
-        // Physical glacier ice look
-        return new THREE.MeshPhysicalMaterial({
-          color: '#e0f7fa',
-          roughness: 0.1,
-          metalness: 0.1,
-          transparent: true,
-          opacity: 0.9,
-          transmission: 0.5,
-          thickness: 1.0,
-        });
-      case 'volcano':
+      case 'football-stadium':
         return new THREE.MeshStandardMaterial({
-          color: '#212121', // obsidian rock
-          roughness: 0.6,
-          metalness: 0.5,
-          emissive: '#bf360c', // glowing red base
-          emissiveIntensity: 0.3,
-        });
-      case 'neon-city':
-        return new THREE.MeshStandardMaterial({
-          color: '#0d0d0d', // dark carbon slab
-          roughness: 0.2,
-          metalness: 0.9,
-        });
-      case 'space-station':
-        return new THREE.MeshStandardMaterial({
-          color: '#263238', // steel plate
-          metalness: 0.8,
-          roughness: 0.3,
-        });
-      case 'cyber-world':
-        return new THREE.MeshStandardMaterial({
-          color: '#000000',
-          roughness: 1.0,
+          color: '#1b5e20', // Green field turf
+          roughness: 0.85,
           metalness: 0.0,
-        });
-      case 'ancient-temple':
-        return new THREE.MeshStandardMaterial({
-          color: '#6d4c41', // mossy stonework
-          roughness: 0.95,
-          metalness: 0.0,
-        });
-      case 'crystal-cave':
-        return new THREE.MeshPhysicalMaterial({
-          color: '#80deea',
-          roughness: 0.2,
-          metalness: 0.2,
-          transparent: true,
-          opacity: 0.8,
-          transmission: 0.7,
-          ior: 1.5,
-        });
-      case 'final-dimension':
-        return new THREE.MeshStandardMaterial({
-          color: '#ffb300', // golden pathway
-          roughness: 0.1,
-          metalness: 0.9,
-          emissive: '#ffb300',
-          emissiveIntensity: 0.2,
         });
       default:
         return new THREE.MeshStandardMaterial({ color: defaultColor });
@@ -138,16 +119,14 @@ export default function Tile({ position, status, width }: Omit<TileProps, 'id'>)
   // Determine top rim highlight color
   const rimColor = useMemo(() => {
     switch (theme) {
-      case 'grassland': return '#4caf50'; // Green grass top
-      case 'desert': return '#ffe082';    // Sandy gold top
-      case 'snow': return '#ffffff';      // Pure white snow
-      case 'volcano': return '#ff3d00';   // Lava flow
-      case 'neon-city': return '#ec407a'; // Neon magenta
-      case 'space-station': return '#37474f';
-      case 'cyber-world': return '#00e676';
-      case 'ancient-temple': return '#8d6e63';
-      case 'crystal-cave': return '#e040fb';
-      case 'final-dimension': return '#d500f9';
+      case 'sky-islands': return '#4dd0e1'; // Sky cyan
+      case 'bioluminescent-forest': return '#00e5ff'; // Glowing firefly cyan
+      case 'crystal-cavern': return '#e040fb'; // Crystal purple
+      case 'ancient-machine': return '#ffb300'; // Machine gold/brass
+      case 'ocean-paradise': return '#00e5ff'; // Clear water cyan
+      case 'neon-metropolis': return '#ff007f'; // Neon magenta
+      case 'countryside-village': return '#ffe082'; // Golden sunset yellow
+      case 'football-stadium': return '#ffffff'; // White field chalk lines
       default: return '#ffffff';
     }
   }, [theme]);
@@ -157,7 +136,6 @@ export default function Tile({ position, status, width }: Omit<TileProps, 'id'>)
       {/* Principal Tile Body */}
       <mesh
         receiveShadow
-        castShadow
         material={material}
       >
         <boxGeometry args={[width, TILE_DEPTH, width]} />
@@ -168,7 +146,7 @@ export default function Tile({ position, status, width }: Omit<TileProps, 'id'>)
         <boxGeometry args={[width * 0.96, 0.01, width * 0.96]} />
         <meshStandardMaterial
           color={rimColor}
-          emissive={theme === 'neon-city' || theme === 'cyber-world' || theme === 'volcano' ? rimColor : '#000000'}
+          emissive={theme === 'neon-metropolis' ? rimColor : '#000000'}
           emissiveIntensity={1.0}
           roughness={0.4}
         />

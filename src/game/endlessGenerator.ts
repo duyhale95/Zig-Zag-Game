@@ -22,7 +22,7 @@ export function createEndlessGenerator(initialLastPos: THREE.Vector3) {
   };
 
   const generateSegment = (
-    currentScore: number, 
+    _currentScore: number, 
     _tileWidth: number, 
     gemSpawnRate: number
   ): { 
@@ -31,7 +31,7 @@ export function createEndlessGenerator(initialLastPos: THREE.Vector3) {
     obstacle: ObstacleState | null; 
   } => {
     const maxDivergence = 3;
-    let nextDir = new THREE.Vector3(0, 0, -1); // Z-forward by default
+    const nextDir = new THREE.Vector3(0, 0, -1); // Z-forward by default
 
     // Balance X and Z movement to keep path along the screen diagonal
     if (state.divergenceX >= maxDivergence) {
@@ -58,7 +58,7 @@ export function createEndlessGenerator(initialLastPos: THREE.Vector3) {
     const nextPos = state.lastTilePosition.clone().addScaledVector(nextDir, TILE_SIZE);
     state.lastTilePosition.copy(nextPos);
 
-    // Create TileState (Tiles in original are always square of size TILE_SIZE)
+    // Create TileState
     const tileId = `tile_endless_${state.tileIdCounter++}`;
     const tile: TileState = {
       id: tileId,
@@ -67,50 +67,24 @@ export function createEndlessGenerator(initialLastPos: THREE.Vector3) {
       width: TILE_SIZE
     };
 
-    // Spawn Collectibles (Gems or Coins)
+    // Spawn Collectibles (Crystals, Rare Crystals, Golden Balls)
     let collectible: CollectibleState | null = null;
     if (Math.random() < gemSpawnRate) {
-      const isCoin = Math.random() < 0.25; // 25% chance to spawn a gold coin instead of purple gem
-      const collId = `${isCoin ? 'coin' : 'gem'}_endless_${state.gemIdCounter++}`;
+      const roll = Math.random();
+      const type: 'crystal' | 'rare_crystal' | 'golden_ball' =
+        roll < 0.05 ? 'golden_ball' : roll < 0.25 ? 'rare_crystal' : 'crystal';
+
+      const collId = `${type}_endless_${state.gemIdCounter++}`;
       collectible = {
         id: collId,
-        type: isCoin ? 'coin' : 'gem',
+        type,
         position: new THREE.Vector3(nextPos.x, nextPos.y + TILE_DEPTH / 2 + 0.35, nextPos.z),
-        tileId: tileId,
+        tileId,
         collected: false
       };
     }
 
-    // Spawn moving obstacles in endless mode as score increases
-    let obstacle: ObstacleState | null = null;
-    const obstacleThreshold = 15; // Start spawning obstacles after 15 tiles in endless
-    const obstacleChance = Math.min(0.05 + currentScore * 0.003, 0.2); // max 20% chance
-
-    if (currentScore > obstacleThreshold && Math.random() < obstacleChance && !collectible) {
-      const obsId = `obstacle_endless_${state.obstacleIdCounter++}`;
-      
-      // If path moves in -Z direction, obstacle moves along X (perpendicularly)
-      const isDirZ = nextDir.z !== 0;
-      const obstacleAxis = isDirZ ? 'x' : 'z';
-      
-      obstacle = {
-        id: obsId,
-        position: new THREE.Vector3(
-          nextPos.x,
-          nextPos.y + TILE_DEPTH / 2 + 0.25, // on top of the tile
-          nextPos.z
-        ),
-        startPosition: new THREE.Vector3(
-          nextPos.x,
-          nextPos.y + TILE_DEPTH / 2 + 0.25,
-          nextPos.z
-        ),
-        direction: Math.random() > 0.5 ? 1 : -1,
-        range: TILE_SIZE * 0.45, // moves back and forth on the tile face
-        speed: 1.5 + Math.min(currentScore * 0.02, 2.5),
-        axis: obstacleAxis
-      };
-    }
+    const obstacle: ObstacleState | null = null;
 
     return { tile, collectible, obstacle };
   };
