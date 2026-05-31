@@ -1,4 +1,5 @@
 import { Canvas } from '@react-three/fiber';
+import * as THREE from 'three';
 import { useGameState } from '../hooks/useGameState';
 import { LEVELS } from '../game/constants';
 import CameraController from './CameraController';
@@ -32,10 +33,14 @@ export default function GameCanvas() {
         shadows
         camera={{
           zoom: zoomLevel,
-          far: 60, // CAMERA_FAR
+          far: 140, // CAMERA_FAR
           near: 0.1,
         }}
         gl={{ antialias: true, alpha: false }}
+        onCreated={({ gl }) => {
+          gl.shadowMap.enabled = true;
+          gl.shadowMap.type = THREE.PCFSoftShadowMap;
+        }}
       >
         {/* Fog represents the atmospheric scattering factor in the rasterization pipeline */}
         <fogExp2 attach="fog" args={[fogSettings.color, fogSettings.density]} />
@@ -47,11 +52,11 @@ export default function GameCanvas() {
         <WorldEnvironment />
         <EnvironmentDetails />
         <Lighting />
-        <CameraController />
         <Ball />
 
         {/* Modes */}
         {gameMode === 'level' ? <LevelMode /> : <EndlessMode />}
+        <CameraController />
       </Canvas>
     </div>
   );

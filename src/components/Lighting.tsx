@@ -1,11 +1,12 @@
-import { useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useEffect, useMemo, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useGameState } from '../hooks/useGameState';
 import { LEVELS } from '../game/constants';
 import { sphereRef } from '../game/refs';
 
 export default function Lighting() {
+  const { scene } = useThree();
   const currentLevel = useGameState((state) => state.currentLevel);
   const gameMode = useGameState((state) => state.gameMode);
   
@@ -100,8 +101,17 @@ export default function Lighting() {
 
   const lightRef = useRef<THREE.DirectionalLight>(null);
 
-  // Dynamic light centering: makes the directional light follow the ball
-  // allowing a much smaller shadow camera area (tight shadow box) and 512x512 map size for ultra high performance.
+  useEffect(() => {
+    const target = lightRef.current?.target;
+    if (!target) return;
+
+    scene.add(target);
+    return () => {
+      scene.remove(target);
+    };
+  }, [scene]);
+
+  // Dynamic light centering keeps the shadow camera focused around the visible gameplay area.
   useFrame(() => {
     if (lightRef.current && sphereRef.current) {
       const bp = sphereRef.current.position;
@@ -122,14 +132,16 @@ export default function Lighting() {
         castShadow
         intensity={theme.dirIntensity}
         color={theme.dirColor}
-        shadow-mapSize-width={512}
-        shadow-mapSize-height={512}
-        shadow-camera-far={40}
-        shadow-camera-left={-8}
-        shadow-camera-right={8}
-        shadow-camera-top={8}
-        shadow-camera-bottom={-8}
-        shadow-bias={-0.001}
+        shadow-mapSize-width={2048}
+        shadow-mapSize-height={2048}
+        shadow-camera-near={0.5}
+        shadow-camera-far={80}
+        shadow-camera-left={-16}
+        shadow-camera-right={16}
+        shadow-camera-top={16}
+        shadow-camera-bottom={-16}
+        shadow-bias={-0.0005}
+        shadow-normalBias={0.04}
       />
     </>
   );

@@ -135,6 +135,7 @@ export default function Tile({ position, status, width }: Omit<TileProps, 'id'>)
     <group ref={groupRef} position={[position.x, position.y, position.z]}>
       {/* Principal Tile Body */}
       <mesh
+        castShadow
         receiveShadow
         material={material}
       >
@@ -142,8 +143,8 @@ export default function Tile({ position, status, width }: Omit<TileProps, 'id'>)
       </mesh>
       
       {/* Decorative top overlay showing layered material rendering */}
-      <mesh position={[0, TILE_DEPTH / 2 + 0.005, 0]}>
-        <boxGeometry args={[width * 0.96, 0.01, width * 0.96]} />
+      <mesh position={[0, TILE_DEPTH / 2 + 0.018, 0]} receiveShadow>
+        <boxGeometry args={[width * 0.96, 0.018, width * 0.96]} />
         <meshStandardMaterial
           color={rimColor}
           emissive={theme === 'neon-metropolis' ? rimColor : '#000000'}

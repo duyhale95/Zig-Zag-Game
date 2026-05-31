@@ -64,55 +64,28 @@ export function buildLevel(config: LevelConfig): LevelData {
   let divergenceZ = 0;
   const maxDivergence = 3;
   const currentDir = new THREE.Vector3(0, 0, -1);
-  let currentRunLength = 0;
 
   for (let i = 0; i < config.pathLength; i++) {
-    const isLevel1 = config.levelNumber === 1;
-    const needsCameraBalancedPath = config.levelNumber === 1 || config.levelNumber === 4;
-    const maxRunLength = needsCameraBalancedPath ? 6 : Infinity;
-    const forceDirectionChance = isLevel1 ? 0.7 : 0.45; // Level 1 stays gentle but avoids huge off-camera straights.
-
-    const previousDirX = currentDir.x;
-    const previousDirZ = currentDir.z;
-    const mustTurnForCamera = currentRunLength >= maxRunLength;
-    const shouldPickDirection = mustTurnForCamera || rand() > forceDirectionChance;
-
-    if (shouldPickDirection) {
-      if (mustTurnForCamera) {
-        if (currentDir.z !== 0) {
-          currentDir.set(1, 0, 0);
-          divergenceX += 1;
-          divergenceZ -= 1;
-        } else {
-          currentDir.set(0, 0, -1);
-          divergenceZ += 1;
-          divergenceX -= 1;
-        }
-      } else if (divergenceX >= maxDivergence) {
+    // Original ZigZag path balancing: update divergence on every generated tile
+    // so long maps stay aligned with the fixed isometric camera.
+    if (divergenceX >= maxDivergence) {
+      currentDir.set(0, 0, -1);
+      divergenceZ += 1;
+      divergenceX -= 1;
+    } else if (divergenceZ >= maxDivergence) {
+      currentDir.set(1, 0, 0);
+      divergenceX += 1;
+      divergenceZ -= 1;
+    } else {
+      if (rand() < 0.5) {
         currentDir.set(0, 0, -1);
         divergenceZ += 1;
         divergenceX -= 1;
-      } else if (divergenceZ >= maxDivergence) {
+      } else {
         currentDir.set(1, 0, 0);
         divergenceX += 1;
         divergenceZ -= 1;
-      } else {
-        if (rand() < 0.5) {
-          currentDir.set(0, 0, -1);
-          divergenceZ += 1;
-          divergenceX -= 1;
-        } else {
-          currentDir.set(1, 0, 0);
-          divergenceX += 1;
-          divergenceZ -= 1;
-        }
       }
-    }
-
-    if (currentDir.x === previousDirX && currentDir.z === previousDirZ) {
-      currentRunLength += 1;
-    } else {
-      currentRunLength = 1;
     }
 
     const nextPos = lastTilePosition.clone().addScaledVector(currentDir, TILE_SIZE);

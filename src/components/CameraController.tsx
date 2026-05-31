@@ -11,6 +11,7 @@ export default function CameraController() {
   
   const shakeTimer = useRef(0);
   const lockPosition = useRef(new THREE.Vector3(0, 0, 0));
+  const lookTarget = useRef(new THREE.Vector3(-(CAMERA_OFFSET_X - CAMERA_OFFSET_Z), 0, 0));
   const cameraRef = useRef(camera);
 
   useEffect(() => {
@@ -30,11 +31,10 @@ export default function CameraController() {
         initialSphereY + CAMERA_OFFSET_Y,
         initialSphereZ + CAMERA_OFFSET_Z
       );
-      
-      // Original ZigZag camera angle.
-      activeCamera.lookAt(
-        new THREE.Vector3(-(CAMERA_OFFSET_X - CAMERA_OFFSET_Z), 0, 0)
-      );
+
+      lookTarget.current.set(-(CAMERA_OFFSET_X - CAMERA_OFFSET_Z), 0, 0);
+      activeCamera.lookAt(lookTarget.current);
+      activeCamera.updateMatrixWorld();
 
       // Reset camera zoom projection matrix
       const isMobile = window.innerWidth < 768;
@@ -52,12 +52,13 @@ export default function CameraController() {
     if (!spherePos) return;
 
     if (phase === 'playing' || phase === 'victory') {
-      // Original instant camera position follow formula shared by Endless and Level modes.
+      // Match the original ZigZag camera: fixed isometric angle, translate along the road axis.
       if (spherePos.y > -40) {
         const movementAverage = (spherePos.x - spherePos.z) / 2;
         activeCamera.position.x = -CAMERA_OFFSET_X + movementAverage;
         activeCamera.position.z = CAMERA_OFFSET_Z - movementAverage;
         activeCamera.position.y = CAMERA_OFFSET_Y + SPHERE_RADIUS;
+        activeCamera.updateMatrixWorld();
         
         lockPosition.current.copy(activeCamera.position);
       }
@@ -76,6 +77,8 @@ export default function CameraController() {
       } else {
         activeCamera.position.copy(lockPosition.current);
       }
+      activeCamera.lookAt(lookTarget.current);
+      activeCamera.updateMatrixWorld();
     }
   });
 
